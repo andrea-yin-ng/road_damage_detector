@@ -85,5 +85,43 @@ D00 9, D10 2, D20 0, D40 4. The fallback gave a cell to 251 boxes. These 15 are 
 on purpose: their nearest P3 cell already belongs to another box. No positive cell has a distance
 <= 0. The median box still gets 24 positive cells.
 
+## src/loss/losses.py
+**What:** the training loss, `FCOSLoss(cfg)(out, targets)`. It takes the detector's forward
+output and the batch's target dicts. It calls `assign_targets` (with the nearest-cell fallback)
+and flattens the predictions with `concat_levels`, so both use the same cell order. Three terms:
+- **cls:** sigmoid focal loss over every cell, background included. Alpha and gamma come from
+  `cfg["loss"]`. This lets the model learn "no damage here" from the many background cells
+  without them swamping the few positive ones.
+- **box:** GIoU loss on positive cells only. Predicted and target distances are turned into boxes
+  around the same cell centre and compared.
+- **ctr:** BCE on positive cells only. The target is FCOS centerness: 1 at the box centre, falling
+  toward 0 near an edge. At test time it lowers scores for boxes predicted from cells near an edge.
+
+Each term is summed and divided by the number of positive cells in the batch. That number is
+clamped to at least 1, so a batch of only empty images doesn't divide by zero. Total = cls + box +
+ctr, equal weights as in FCOS. The maths is done in float32, so it is safe under AMP. It returns
+the total loss (for backward) plus each term and the positive count (for logging). Only
+`box_loss: giou` is supported; anything else raises an error. Focal and GIoU come from
+`torchvision.ops`, which CLAUDE.md allows.
+**Why:** this connects the model to the training loop. If any term turns NaN or inf (for example
+on an all-empty batch in Runs 3 and 5), training breaks.
+**Tested:** `tests/test_losses.py`, with a real (untrained) detector at 320 px:
+- **Finite values:** the loss is a finite number and all gradients are finite for an image with
+  boxes, for an image with no boxes (box and ctr terms exactly 0, cls > 0), and for a batch mixing
+  empty and non-empty images (positive count = sum over the images).
+
+With hand-built predictions instead of a model:
+- **Perfect predictions:** box loss < 1e-5 and cls loss < 1e-3; wrong predictions give clearly
+  larger values.
+- **Normalisation:** two copies of an image give the same loss as one, which shows the division
+  by the positive count works.
+- **All-empty batch:** the cls term equals the plain focal sum, i.e. divided by 1.
+- **Centerness target:** matches hand-computed values.
+- **Config check:** an unsupported `box_loss` is rejected.
+
+A one-off check on a real train batch (2 damage + 2 empty images, `configs/empty.yaml`, untrained
+model, not part of the test suite) gave cls 1.12, box 0.98, ctr 0.70, 75 positive cells. These
+are normal starting values for FCOS.
+
 ## Running the tests
 `.venv/Scripts/python.exe -m pytest tests/` (or `python -m pytest tests/` in an activated venv).
