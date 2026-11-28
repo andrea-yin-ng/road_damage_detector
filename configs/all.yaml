@@ -12,7 +12,7 @@ model:
   backbone: resnet34
   pretrained: true         # ImageNet weights (approved)
   fpn_channels: 128
-  head_convs: 2            # shrink if epochs are too slow
+  head_convs: 2            # shrink if steps are too slow
   strip_block: true       # Run 2 turns this on
   strip_k: 11
 
@@ -27,7 +27,7 @@ sampling:
   rfs_threshold: 0.5      # compute from class image-frequencies; see README
 
 train:
-  epochs: 30               # set after timing one epoch
+  total_steps: 9000        # SAME for every run (~30 baseline epochs at bs 16); never use epochs
   batch_size: 16
   lr: 0.01
   momentum: 0.9

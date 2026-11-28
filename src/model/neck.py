@@ -14,7 +14,11 @@ import torch.nn.functional as F
 
 
 class StripBlock(nn.Module):
-    """x + GN(conv_1xk(x)) + GN(conv_kx1(x)). Zero-init last norm scale so it starts as identity."""
+    """x + GN(conv_1xk(x)) + GN(conv_kx1(x)). Zero-init norm scales so it starts as identity.
+
+    No activation on the residual branch: at init the branch outputs exactly 0, and ReLU's
+    gradient at 0 is 0, so a ReLU here would block every gradient and the block would never learn.
+    """
 
     def __init__(self, channels, k=11, groups=32):
         super().__init__()
@@ -24,13 +28,12 @@ class StripBlock(nn.Module):
         self.vert = nn.Conv2d(channels, channels, (k, 1), padding=(p, 0), bias=False)
         self.norm_h = nn.GroupNorm(g, channels)
         self.norm_v = nn.GroupNorm(g, channels)
-        self.act = nn.ReLU(inplace=True)
         nn.init.zeros_(self.norm_h.weight)
         nn.init.zeros_(self.norm_v.weight)
 
     def forward(self, x):
         out = self.norm_h(self.horiz(x)) + self.norm_v(self.vert(x))
-        return x + self.act(out)
+        return x + out
 
 
 def _gn_groups(channels, want=32):
