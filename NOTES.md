@@ -193,8 +193,23 @@ torch>=2.1). The full test suite passes on it.
 
 ## src/data/samplers.py (small change)
 `build_train_loader` now uses persistent workers when `num_workers > 0`, because train.py restarts
-the loader every epoch and starting fresh worker processes on Windows is slow. `pin_memory` is
-only on when CUDA is available, which avoids a warning on CPU. Sampling is unchanged.
+the loader every epoch and starting fresh worker processes on Windows is slow. Sampling is unchanged.
+
+**Pinned memory turned off (2026-11-28).** Run 5 (configs/all.yaml) crashed at 21:30 with
+"Exception in pinned allocator free()" from PyTorch's CachingHostAllocator, a Windows
+pinned-memory problem. Its last logged step was 3950 and its last checkpoint step 3000. Every
+DataLoader now uses `pin_memory=False`: the training loader (samplers.py), the validation and
+`--overfit` loaders (`_loader_kwargs` in train.py) and the loader in evaluate.py. Nothing else
+changed (config, seed, steps and sampling are the same).
+- **Runs 1 to 4 used pinned memory. All loaders are now unpinned for the Run 5 rerun and for
+  evaluation of every run.** Pinned memory only changes how
+  fast a batch is copied from CPU to GPU, not which images, augmentations or numbers reach the
+  model, so results stay comparable. The GPU was the bottleneck anyway (200-step timing of
+  all.yaml: 0.42 s/step in total, 0.39 s of it GPU), so the speed difference is small.
+- The crashed run is kept in `runs/run5_all_crashed/`, with its console log `all_crashed.log`.
+- Test: `tests/test_samplers.py` builds the training loader for baseline, empty, rare and all
+  (plain shuffle, empty-mix, RFS, and both) and checks that `pin_memory` is False. It also checks
+  train.py's `_loader_kwargs` and the arguments evaluate.py's `predict_split` passes to DataLoader.
 
 ## src/eval/metrics.py
 **What:** the evaluation numbers. All of them use original-image pixel coordinates.

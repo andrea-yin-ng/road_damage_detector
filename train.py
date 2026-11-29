@@ -104,7 +104,7 @@ def git_commit():
 def _loader_kwargs(cfg):
     nw = cfg["data"].get("num_workers", 0)
     return dict(collate_fn=collate_fn, num_workers=nw, persistent_workers=nw > 0,
-                pin_memory=torch.cuda.is_available())
+                pin_memory=False)   # pinned memory crashes on Windows (CachingHostAllocator free())
 
 
 def build_overfit_loader(cfg, n):

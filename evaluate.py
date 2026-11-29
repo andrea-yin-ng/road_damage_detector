@@ -48,7 +48,7 @@ def predict_split(model, cfg, split, device, batch_size, num_workers, limit=None
     sub = Subset(ds, range(min(limit, len(ds)))) if limit else ds
     loader = DataLoader(sub, batch_size=batch_size, shuffle=False, collate_fn=collate_fn,
                         num_workers=num_workers, persistent_workers=False,
-                        pin_memory=device.type == "cuda")
+                        pin_memory=False)   # pinned memory crashes on Windows (see NOTES.md)
     amp = device.type == "cuda"
     preds = {}
     for x, targets in loader:
