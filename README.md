@@ -107,15 +107,19 @@ data/  runs/    NOT in git (datasets, checkpoints, logs)
 
 ## Results
 
-*(fill in as runs finish; same split and seed for every row)*
+Same split, seed 42 and 9000 steps for every row. For each run, step 3000, step 6000 and last
+(9000) were evaluated; the checkpoint with the best **val** F1 is reported, each with its own
+score threshold picked on val. Test metrics are on the 1,001-image test split. Built by
+`python select_checkpoints.py` (details in `runs/summary.md`). Run 5 is the rerun without
+pinned memory (see NOTES.md).
 
-| Run | mAP@[.5:.95] | AP50 | F1@0.5 | D00 AP | D10 AP | D20 AP | D40 AP | False alarms / image |
-|---|---|---|---|---|---|---|---|---|
-| 1 Baseline | | | | | | | | |
-| 2 + Strip | | | | | | | | |
-| 3 + Empty roads | | | | | | | | |
-| 4 + Rare sampling | | | | | | | | |
-| 5 All three | | | | | | | | |
+| Run | Checkpoint | Val F1 | mAP@[.5:.95] | AP50 | F1@0.5 | D00 AP50 | D10 AP50 | D20 AP50 | D40 AP50 | False alarms / image |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 Baseline | last | 0.469 | 0.141 | 0.362 | 0.446 | 0.373 | 0.274 | 0.520 | 0.279 | 0.302 |
+| 2 + Strip | last | 0.491 | 0.141 | 0.369 | 0.452 | 0.373 | 0.282 | 0.529 | 0.291 | 0.329 |
+| 3 + Empty roads | 6000 | 0.486 | 0.148 | 0.381 | 0.446 | 0.401 | 0.280 | 0.538 | 0.304 | 0.131 |
+| 4 + Rare sampling | last | 0.471 | 0.139 | 0.354 | 0.428 | 0.345 | 0.236 | 0.526 | 0.308 | 0.337 |
+| 5 All three | last | 0.488 | 0.145 | 0.374 | 0.453 | 0.375 | 0.273 | 0.528 | 0.318 | 0.123 |
 
 Baseline noise: run Run 1 with seeds 42, 43, 44 and report the spread. Only differences larger than that spread are claimed as real.
 

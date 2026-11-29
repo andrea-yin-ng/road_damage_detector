@@ -8,7 +8,8 @@
        false alarms per image on images with no labelled damage             (frozen threshold)
 4. Write <out-dir>/test_metrics.json (incl. threshold, torch version, git commit, checkpoint
    step) and <out-dir>/test_examples.png (12 test images, real vs predicted boxes).
-   <out-dir> defaults to the checkpoint's folder.
+   <out-dir> defaults to the checkpoint's folder. --tag T names them test_metrics_T.json and
+   test_examples_T.png instead, so several checkpoints of one run don't overwrite each other.
 
 Ground truth comes straight from the manifest (original pixels), not from the resized dataset
 targets, so nothing is clipped or dropped. Val/test use every image (damage and empty) for every
@@ -122,7 +123,7 @@ def draw_examples(ids, preds, gts, paths, thresh, path, tile=400, cols=4):
 
 
 def evaluate(config, ckpt, out_dir=None, device=None, limit=None, batch_size=None,
-             num_workers=None):
+             num_workers=None, tag=None):
     with open(config) as f:
         cfg = yaml.safe_load(f)
     device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
@@ -160,17 +161,21 @@ def evaluate(config, ckpt, out_dir=None, device=None, limit=None, batch_size=Non
                  "n_boxes": int(sum(len(g["boxes"]) for g in test_g.values())),
                  "coco": coco, "f1_iou50": f1, "false_alarms": fa},
     }
-    with open(os.path.join(out_dir, "test_metrics.json"), "w") as f:
+    suffix = f"_{tag}" if tag else ""
+    res["tag"] = tag
+    metrics_path = os.path.join(out_dir, f"test_metrics{suffix}.json")
+    examples_path = os.path.join(out_dir, f"test_examples{suffix}.png")
+    with open(metrics_path, "w") as f:
         json.dump(res, f, indent=2)
     ex = pick_examples(test_g)
-    draw_examples(ex, test_p, test_g, test_paths, thresh, os.path.join(out_dir, "test_examples.png"))
+    draw_examples(ex, test_p, test_g, test_paths, thresh, examples_path)
 
     fmt = lambda v: "n/a" if v is None else f"{v:.4f}"
     print(f"test: {len(test_g)} images | mAP {fmt(coco['mAP'])}  AP50 {fmt(coco['AP50'])}  "
           f"F1 {f1['f1']:.4f} (P {f1['precision']:.3f} R {f1['recall']:.3f})  "
           f"false alarms/img {fa['false_alarms_per_image']:.3f} on {fa['n_empty_images']} empty images")
     print("per-class AP50: " + "  ".join(f"{c} {fmt(v)}" for c, v in coco["per_class_AP50"].items()))
-    print(f"wrote {out_dir}/test_metrics.json and test_examples.png")
+    print(f"wrote {metrics_path} and {examples_path}")
     return res
 
 
@@ -183,12 +188,14 @@ def main(argv=None):
     ap.add_argument("--batch-size", type=int, default=None)
     ap.add_argument("--num-workers", type=int, default=None)
     ap.add_argument("--limit", type=int, default=None, help="first N images per split (debug)")
+    ap.add_argument("--tag", default=None, help="write test_metrics_<tag>.json / test_examples_<tag>.png")
     a = ap.parse_args(argv)
     ckpt = a.ckpt
     if ckpt is None:
         with open(a.config) as f:
             ckpt = os.path.join("runs", yaml.safe_load(f)["name"], "last.pt")
-    return evaluate(a.config, ckpt, a.out_dir, a.device, a.limit, a.batch_size, a.num_workers)
+    return evaluate(a.config, ckpt, a.out_dir, a.device, a.limit, a.batch_size, a.num_workers,
+                    a.tag)
 
 
 if __name__ == "__main__":

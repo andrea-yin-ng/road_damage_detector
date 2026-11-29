@@ -283,5 +283,49 @@ files. If it happens again, check that test_metrics.json has a fresh timestamp, 
 
 **README:** the evaluate command now uses `last.pt`.
 
+**`--tag T` (2026-11-29):** writes `test_metrics_T.json` and `test_examples_T.png` instead of the
+untagged names, so several checkpoints of one run can be evaluated without overwriting each
+other. The JSON also records the tag. Tested by `test_evaluate_tag_writes_separate_files`
+(tagged files appear, the untagged file does not).
+
+## select_checkpoints.py
+**What:** `python select_checkpoints.py` evaluates `step_3000.pt`, `step_6000.pt` and `last.pt`
+of all five runs (15 evaluations) with evaluate.py, tags `step3000`, `step6000` and `last`.
+Each checkpoint gets its own score threshold, picked on val exactly as before. For each run it
+keeps the checkpoint with the highest **val** F1 (ties go to the later checkpoint) and reports
+that checkpoint's test metrics.
+**Why:** a later checkpoint is not always better. The choice uses val only, so the test split
+stays untouched by any decision; the other checkpoints' test numbers are saved but not used.
+**Writes:** `runs/<name>/test_metrics_<tag>.json` and `test_examples_<tag>.png` per checkpoint,
+`runs/summary.json` and `runs/summary.md` (the summary table plus every checkpoint's val F1), and
+the Results table in README.md. `--summary-only` rebuilds the summary from the saved JSON files;
+`--skip-existing` skips checkpoints that already have one.
+Each evaluation runs as its own `python evaluate.py --tag ...` process. The first version ran
+all 15 in one process and hit CUDA out of memory on the 12th (Run 4 last.pt) on the 8 GB GPU,
+as memory built up across evaluations; a fresh process per checkpoint releases it. The 11
+finished results were kept (`--skip-existing`), since each one depends only on its checkpoint.
+**Tested:** `tests/test_select_checkpoints.py`: the choice follows val F1 even when test F1 points
+the other way, ties go to the later checkpoint, and filling the README replaces only the table
+under `## Results`, leaving the run-config table above it alone (rows formatted as expected,
+classes with no AP shown as n/a).
+
+## configs/seeds/ and seed_spread.py
+**What:** `configs/seeds/baseline_s43.yaml` and `baseline_s44.yaml` are copies of
+`configs/baseline.yaml` with only `name` (`run1_baseline_s43`, `run1_baseline_s44`) and `seed`
+changed. The five main configs are untouched and stay on seed 42. They live in a subfolder so
+`tests/test_configs.py` (which globs `configs/*.yaml` and requires seed 42) keeps covering only
+the five main runs.
+`python seed_spread.py` takes Run 1 (seed 42) and the two seed copies through the same checkpoint
+selection as `select_checkpoints.py` (best val F1 of step 3000 / 6000 / last; existing
+`test_metrics_<tag>.json` files are reused). It then reports min, max, max - min and the sample
+std (ddof=1, n=3) of test F1, AP50, per-class AP50 and false alarms per image. It writes
+`runs/seed_spread.json` and `runs/seed_spread.md`.
+**Why:** to tell which differences between Runs 1 to 5 are bigger than seed noise. With only 3
+seeds the std is rough, so the range (max - min) is reported too.
+**Note:** `select_checkpoints.py`'s per-run loop moved into `select_run()` so both scripts share
+it; `--summary-only` gave a byte-identical `runs/summary.json` and README afterwards.
+**Tested:** `tests/test_seed_spread.py`: each seed config equals the baseline apart from name and
+seed, and the spread maths (min/max/range, sample std, a constant column, a missing AP gives None).
+
 ## Running the tests
 `.venv/Scripts/python.exe -m pytest tests/` (or `python -m pytest tests/` in an activated venv).
