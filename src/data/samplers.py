@@ -161,7 +161,7 @@ def build_train_loader(cfg, split="train"):
     # persistent workers: train.py restarts the loader every epoch, and on Windows (spawn)
     # starting fresh worker processes each time is slow
     common = dict(collate_fn=collate_fn, num_workers=nw, persistent_workers=nw > 0,
-                  pin_memory=torch.cuda.is_available())
+                  pin_memory=False)   # pinned memory crashed Run 5 on Windows (CachingHostAllocator free())
     seed = cfg.get("seed", 42)
 
     if empty_fraction > 0:
