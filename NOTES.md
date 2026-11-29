@@ -196,5 +196,77 @@ torch>=2.1). The full test suite passes on it.
 the loader every epoch and starting fresh worker processes on Windows is slow. `pin_memory` is
 only on when CUDA is available, which avoids a warning on CPU. Sampling is unchanged.
 
+## src/eval/metrics.py
+**What:** the evaluation numbers. All of them use original-image pixel coordinates.
+- **`coco_map`:** COCO mAP@[.5:.95], AP50, AP75, APs/APm/APl, and per-class AP50 and AP, computed
+  with pycocotools. It uses every prediction (no score threshold, at most 100 per image). A class
+  with no real boxes in the split reports `None`, not 0.
+- **`f1_at_iou`:** the challenge F1. The CRDDC'2022 paper (Arya et al., Sec. III-B, checked
+  2026-11-28) says a prediction counts only if its label matches and "IoU>0.5", strictly. TP, FP
+  and FN are pooled over all images and classes. The paper doesn't say how two predictions on one
+  real box are handled, so I use the standard rule: predictions are matched from the highest
+  score down, each to the unmatched same-class real box it overlaps most, and extras count as
+  false positives. (The challenge also averages F1 over five country leaderboards; we report one
+  pooled F1 on our own test split.)
+- **`false_alarms_per_image`:** predicted boxes with score >= the threshold on images with no
+  labelled box, divided by the number of those images.
+- **`choose_threshold`:** tries thresholds 0.05 to 0.95 in steps of 0.01 and keeps the one with
+  the highest F1; ties go to the lowest. Matching starts from the highest score, so the matches
+  for "score >= t" are just the top part of one full matching. Matching therefore runs once and
+  each threshold is just a count.
+
+**Why:** these are the numbers in the README results table. Computing all of them the same way
+for all five runs is what makes the comparison fair.
+**Tested:** `tests/test_metrics.py`:
+- **Ground truth fed back as predictions:** F1 = 1.0, mAP = AP50 = 1.0, every class AP50 = 1.0,
+  0 false alarms.
+- **No predictions** (missing entirely or empty lists): F1 = 0 and mAP = 0.
+- **IoU threshold:** IoU exactly 0.5 does not count; 0.51 does.
+- **Wrong class:** gives 1 FP and 1 FN.
+- **Duplicate prediction:** gives 1 TP and 1 FP (F1 = 2/3).
+- **Who gets the match:** the higher-scored prediction.
+- **False alarms:** a hand-counted case gives 3 boxes / 2 empty images = 1.5.
+- **Threshold choice:** the chosen threshold and the whole F1 curve match `f1_at_iou` at every
+  threshold.
+- **Missing class:** reports `None`.
+
+## evaluate.py
+**What:** `python evaluate.py --config configs/<run>.yaml --ckpt runs/<name>/last.pt`. `--ckpt`
+defaults to `runs/<name>/last.pt`; we use last.pt, not best.pt.
+1. Builds the model from the checkpoint's own config, so the strip block is on or off to match
+   the checkpoint.
+2. Predicts on the whole val split (score floor 0.05), picks the F1-maximising threshold and
+   freezes it.
+3. Predicts on the whole test split.
+4. Computes COCO mAP (no threshold), F1 and false alarms per image (frozen threshold).
+
+Real boxes come straight from the manifest in original pixels, not from the resized dataset
+targets, so nothing is clipped or dropped. It writes `test_metrics.json` next to the checkpoint.
+That file holds the threshold and how it was chosen, the val F1 curve, all test metrics, the
+torch version, git commit, device and checkpoint step. It also writes `test_examples.png`: 12 test
+images, 9 with damage and 3 empty, the same seeded choice for every run. Real boxes are drawn in
+white, predictions above the threshold in class colours. `--limit N` is for debugging only and
+uses the first N images of each split.
+**Tested:** `tests/test_evaluate.py` runs the whole script on CPU with a random-weight checkpoint,
+128 px and 16 images per split, and checks the JSON fields and the figure.
+**Smoke test on the overfit checkpoint (2026-11-28):**
+`runs/run1_baseline_overfit16/last.pt`, RTX 4060, full val and test splits (1,001 images each),
+about 1 minute.
+- **Threshold:** chosen on val at 0.67, where val F1 = 0.038.
+- **Test:** mAP 0.0017, AP50 0.0080, F1 0.022 (P 0.034, R 0.016; 23 TP / 652 FP), 0.65 false
+  alarms per image on 398 empty images.
+- **Per-class AP50:** D00 0.0025, D10 0.0143, D20 0.0046, D40 0.0106.
+
+Near-zero is expected from a model trained on 16 images. The point was that the pipeline runs end
+to end. In the figure the white real boxes sit on visible cracks, which confirms the original
+coordinates are right. Four more runs gave identical numbers.
+**Known issue:** the first of five runs printed a native Windows stack trace at the very end. The
+frames (`Py_RunMain` -> `PyThread_tss_delete`) are in Python's shutdown, after the script's own
+work. I couldn't reproduce it in 4 more runs, and it is not known whether that run wrote its
+files. If it happens again, check that test_metrics.json has a fresh timestamp, or rerun with
+`--num-workers 0`.
+
+**README:** the evaluate command now uses `last.pt`.
+
 ## Running the tests
 `.venv/Scripts/python.exe -m pytest tests/` (or `python -m pytest tests/` in an activated venv).

@@ -68,7 +68,7 @@ Consecutive dashcam frames can look alike, so a random split may leak slightly. 
 
 ```bash
 python train.py --config configs/baseline.yaml
-python evaluate.py --config configs/baseline.yaml --ckpt runs/run1_baseline/best.pt
+python evaluate.py --config configs/baseline.yaml --ckpt runs/run1_baseline/last.pt
 ```
 
 Before any long run: overfit 16 images and check that loss goes near zero and the drawn predictions match the boxes.
