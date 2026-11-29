@@ -123,5 +123,78 @@ A one-off check on a real train batch (2 damage + 2 empty images, `configs/empty
 model, not part of the test suite) gave cls 1.12, box 0.98, ctr 0.70, 75 positive cells. These
 are normal starting values for FCOS.
 
+## train.py
+**What:** trains one run from a config: `python train.py --config configs/<run>.yaml`.
+- **Setup:** sets the Python, NumPy and torch seeds (the config's `seed`), then builds the train
+  loader with `build_train_loader`, the model, and `FCOSLoss`.
+- **Exact step count:** trains for exactly `train.total_steps` optimizer steps. When the loader runs
+  out, it calls `set_epoch(next number)` on whichever sampler the loader uses and starts it again.
+- **Optimiser:** SGD with momentum and weight decay from the config. The learning rate rises
+  linearly for `warmup_iters` steps, then follows a cosine curve down to zero at the last step.
+  AMP is used on CUDA. Gradients are clipped at `grad_clip`. A NaN or inf loss stops the run with
+  the step number.
+- **Validation:** every 1000 steps and at the last step, it logs the validation loss on the whole
+  val split (damage and empty images, the same for every run).
+- **Outputs, in `runs/<name>/`:**
+  - `log.csv`: one row per step (lr, total/cls/box/ctr loss, positive cells, gradient norm, val
+    losses on val steps, seconds)
+  - `step_<k>.pt`: a checkpoint every 3000 steps (model, optimizer, scaler, scheduler, step, config)
+  - `last.pt`: the checkpoint at the end
+  - `results.json`: config, seed, git commit plus a "dirty" flag for uncommitted changes, GPU,
+    torch version, final losses. It is written at the start too, so a crashed run still says what
+    it was.
+  - `loss_curve.png`
+
+`val_every` and `ckpt_every` can be set under `train:` but default to 1000 / 3000. A config that
+still has `epochs` is rejected. It works on Windows with `num_workers > 0`: the work runs under an
+`if __name__ == "__main__"` guard, and loader workers are persistent so restarting each epoch is
+cheap.
+**Debug options:**
+- `--overfit N` trains on the first N images of the run's training pool with augmentation off. It
+  uses those same N images as the "val" set and writes to `runs/<name>_overfit<N>/`. It also saves
+  `overfit_pred.png`: the real boxes next to the predicted boxes (score >= 0.3) for whichever of
+  the N images has the most boxes. Both are drawn in original image coordinates, so this also
+  checks that `predict()` undoes the resize correctly.
+- `--steps` and `--warmup` override the config. They are for debugging only, print a warning
+  outside overfit mode, and are recorded in results.json.
+- `--device` and `--out-dir` choose the device and output folder.
+
+**Tested:** `tests/test_train.py`:
+- **Schedule:** warmup rises linearly to 1; cosine is 0.5 at the midpoint, never rises, and is 0
+  at the end.
+- **Step loop:** gives exactly the requested number of batches over several epochs, and calls
+  `set_epoch` with 0, 1, 2. It also works for a plain shuffled loader.
+- **Config check:** `epochs` is rejected.
+- **Overfit smoke run:** CPU, 128 px, 2 images, 4 steps, `num_workers=2`, which checks Windows
+  worker spawning.
+- **Run 5 smoke run:** empty-image mixing plus repeat-factor sampling, 4 steps.
+
+Both smoke runs check every output file, one log row per step, val rows at steps 2 and 4,
+results.json fields, and the checkpoint step.
+
+**Overfit check (2026-11-28):**
+`python train.py --config configs/baseline.yaml --overfit 16 --steps 500 --warmup 50` on the
+RTX 4060 Laptop GPU, AMP on, 375 s. `--warmup 50` was needed because the config's 500-step warmup
+would have used up the whole run.
+- **Total loss:** 2.8 -> 0.58.
+- **Classification:** 1.1 -> 0.0016.
+- **Box (GIoU):** 1.0 -> 0.014.
+- **Centerness:** 0.70 -> 0.564. Its targets are soft numbers between 0 and 1, so BCE cannot reach
+  0; its lowest possible value is the targets' own entropy. For these 16 images that is 0.562, so
+  the model is within 0.002 of it. The total therefore cannot go below about 0.56, and 0.58 means
+  the model has fit the 16 images.
+- **Prediction picture:** `overfit_pred.png` (China_MotorBike_000042, 6 real boxes) shows all 6
+  found with the right class and close outlines, plus 2 extra low-score D00 boxes (0.31, 0.36)
+  overlapping the cluster at bottom left that NMS (IoU 0.6) did not remove.
+
+**Environment change:** the venv had a CPU-only torch 2.15.0. No CUDA build of 2.15.0 exists yet,
+so it now has torch 2.14.1+cu126 and torchvision 0.29.1+cu126 (`requirements.txt` asks for
+torch>=2.1). The full test suite passes on it.
+
+## src/data/samplers.py (small change)
+`build_train_loader` now uses persistent workers when `num_workers > 0`, because train.py restarts
+the loader every epoch and starting fresh worker processes on Windows is slow. `pin_memory` is
+only on when CUDA is available, which avoids a warning on CPU. Sampling is unchanged.
+
 ## Running the tests
 `.venv/Scripts/python.exe -m pytest tests/` (or `python -m pytest tests/` in an activated venv).
