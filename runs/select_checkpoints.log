@@ -1,0 +1,108 @@
+=== run1_baseline step_3000.pt
+val: 1001 images, best F1 0.4277 at score >= 0.47 (frozen)
+test: 1001 images | mAP 0.1257  AP50 0.3281  F1 0.4050 (P 0.455 R 0.365)  false alarms/img 0.317 on 398 empty images
+per-class AP50: D00 0.3383  D10 0.2064  D20 0.5057  D40 0.2621
+wrote C:\Users\patel\road_damage_detector\runs\run1_baseline\test_metrics_step3000.json and C:\Users\patel\road_damage_detector\runs\run1_baseline\test_examples_step3000.png
+=== run1_baseline step_6000.pt
+val: 1001 images, best F1 0.4337 at score >= 0.50 (frozen)
+test: 1001 images | mAP 0.1420  AP50 0.3510  F1 0.4221 (P 0.464 R 0.387)  false alarms/img 0.394 on 398 empty images
+per-class AP50: D00 0.3516  D10 0.2415  D20 0.5070  D40 0.3038
+wrote C:\Users\patel\road_damage_detector\runs\run1_baseline\test_metrics_step6000.json and C:\Users\patel\road_damage_detector\runs\run1_baseline\test_examples_step6000.png
+=== run1_baseline last.pt
+val: 1001 images, best F1 0.4687 at score >= 0.52 (frozen)
+test: 1001 images | mAP 0.1415  AP50 0.3618  F1 0.4455 (P 0.513 R 0.394)  false alarms/img 0.302 on 398 empty images
+per-class AP50: D00 0.3733  D10 0.2744  D20 0.5200  D40 0.2794
+wrote C:\Users\patel\road_damage_detector\runs\run1_baseline\test_metrics_last.json and C:\Users\patel\road_damage_detector\runs\run1_baseline\test_examples_last.png
+run1_baseline: val F1 step3000 0.4277, step6000 0.4337, last 0.4687 -> last
+=== run2_strip step_3000.pt
+val: 1001 images, best F1 0.4137 at score >= 0.49 (frozen)
+test: 1001 images | mAP 0.1277  AP50 0.3263  F1 0.3811 (P 0.492 R 0.311)  false alarms/img 0.221 on 398 empty images
+per-class AP50: D00 0.3314  D10 0.2165  D20 0.4933  D40 0.2639
+wrote C:\Users\patel\road_damage_detector\runs\run2_strip\test_metrics_step3000.json and C:\Users\patel\road_damage_detector\runs\run2_strip\test_examples_step3000.png
+=== run2_strip step_6000.pt
+val: 1001 images, best F1 0.4616 at score >= 0.50 (frozen)
+test: 1001 images | mAP 0.1420  AP50 0.3627  F1 0.4304 (P 0.489 R 0.385)  false alarms/img 0.354 on 398 empty images
+per-class AP50: D00 0.3779  D10 0.2643  D20 0.5036  D40 0.3051
+wrote C:\Users\patel\road_damage_detector\runs\run2_strip\test_metrics_step6000.json and C:\Users\patel\road_damage_detector\runs\run2_strip\test_examples_step6000.png
+=== run2_strip last.pt
+val: 1001 images, best F1 0.4913 at score >= 0.52 (frozen)
+test: 1001 images | mAP 0.1411  AP50 0.3689  F1 0.4524 (P 0.514 R 0.404)  false alarms/img 0.329 on 398 empty images
+per-class AP50: D00 0.3730  D10 0.2824  D20 0.5289  D40 0.2914
+wrote C:\Users\patel\road_damage_detector\runs\run2_strip\test_metrics_last.json and C:\Users\patel\road_damage_detector\runs\run2_strip\test_examples_last.png
+run2_strip: val F1 step3000 0.4137, step6000 0.4616, last 0.4913 -> last
+=== run3_empty step_3000.pt
+val: 1001 images, best F1 0.3976 at score >= 0.42 (frozen)
+test: 1001 images | mAP 0.1178  AP50 0.3170  F1 0.3880 (P 0.413 R 0.366)  false alarms/img 0.226 on 398 empty images
+per-class AP50: D00 0.3442  D10 0.2138  D20 0.4479  D40 0.2621
+wrote C:\Users\patel\road_damage_detector\runs\run3_empty\test_metrics_step3000.json and C:\Users\patel\road_damage_detector\runs\run3_empty\test_examples_step3000.png
+=== run3_empty step_6000.pt
+val: 1001 images, best F1 0.4863 at score >= 0.49 (frozen)
+test: 1001 images | mAP 0.1480  AP50 0.3809  F1 0.4455 (P 0.515 R 0.392)  false alarms/img 0.131 on 398 empty images
+per-class AP50: D00 0.4006  D10 0.2802  D20 0.5383  D40 0.3045
+wrote C:\Users\patel\road_damage_detector\runs\run3_empty\test_metrics_step6000.json and C:\Users\patel\road_damage_detector\runs\run3_empty\test_examples_step6000.png
+=== run3_empty last.pt
+val: 1001 images, best F1 0.4826 at score >= 0.48 (frozen)
+test: 1001 images | mAP 0.1501  AP50 0.3877  F1 0.4650 (P 0.519 R 0.421)  false alarms/img 0.153 on 398 empty images
+per-class AP50: D00 0.3833  D10 0.2766  D20 0.5696  D40 0.3211
+wrote C:\Users\patel\road_damage_detector\runs\run3_empty\test_metrics_last.json and C:\Users\patel\road_damage_detector\runs\run3_empty\test_examples_last.png
+run3_empty: val F1 step3000 0.3976, step6000 0.4863, last 0.4826 -> step6000
+=== run4_rare step_3000.pt
+val: 1001 images, best F1 0.4267 at score >= 0.45 (frozen)
+test: 1001 images | mAP 0.1289  AP50 0.3421  F1 0.3944 (P 0.438 R 0.358)  false alarms/img 0.312 on 398 empty images
+per-class AP50: D00 0.3296  D10 0.2273  D20 0.5064  D40 0.3051
+wrote C:\Users\patel\road_damage_detector\runs\run4_rare\test_metrics_step3000.json and C:\Users\patel\road_damage_detector\runs\run4_rare\test_examples_step3000.png
+=== run4_rare step_6000.pt
+val: 1001 images, best F1 0.4664 at score >= 0.47 (frozen)
+test: 1001 images | mAP 0.1418  AP50 0.3630  F1 0.4396 (P 0.458 R 0.423)  false alarms/img 0.442 on 398 empty images
+per-class AP50: D00 0.3565  D10 0.2496  D20 0.5246  D40 0.3213
+wrote C:\Users\patel\road_damage_detector\runs\run4_rare\test_metrics_step6000.json and C:\Users\patel\road_damage_detector\runs\run4_rare\test_examples_step6000.png
+=== run4_rare last.pt
+Traceback (most recent call last):
+  File "C:\Users\patel\road_damage_detector\select_checkpoints.py", line 134, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\patel\road_damage_detector\select_checkpoints.py", line 103, in main
+    evaluate(config, os.path.join("runs", name, fname), device=a.device, tag=tag)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\patel\road_damage_detector\evaluate.py", line 140, in evaluate
+    val_p, val_g, _, _ = predict_split(model, cfg, "val", device, bs, nw, limit)
+                         ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\patel\road_damage_detector\.venv\Lib\site-packages\torch\utils\_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+  File "C:\Users\patel\road_damage_detector\evaluate.py", line 57, in predict_split
+    out = model.predict(x.to(device, non_blocking=True),
+                        scales=[t["scale"] for t in targets],
+                        orig_sizes=[t["orig_size"] for t in targets],
+                        score_thresh=PRED_SCORE_FLOOR)
+  File "C:\Users\patel\road_damage_detector\.venv\Lib\site-packages\torch\utils\_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+  File "C:\Users\patel\road_damage_detector\src\model\detector.py", line 62, in predict
+    out = self.forward(images)
+  File "C:\Users\patel\road_damage_detector\src\model\detector.py", line 51, in forward
+    feats = self.neck(self.backbone(images))
+  File "C:\Users\patel\road_damage_detector\.venv\Lib\site-packages\torch\nn\modules\module.py", line 1783, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Users\patel\road_damage_detector\.venv\Lib\site-packages\torch\nn\modules\module.py", line 1794, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "C:\Users\patel\road_damage_detector\src\model\neck.py", line 70, in forward
+    outs = [s(p) for s, p in zip(self.smooth, (p3, p4, p5))]
+            ~^^^
+  File "C:\Users\patel\road_damage_detector\.venv\Lib\site-packages\torch\nn\modules\module.py", line 1783, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Users\patel\road_damage_detector\.venv\Lib\site-packages\torch\nn\modules\module.py", line 1794, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "C:\Users\patel\road_damage_detector\.venv\Lib\site-packages\torch\nn\modules\conv.py", line 565, in forward
+    return self._conv_forward(input, self.weight, self.bias)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\patel\road_damage_detector\.venv\Lib\site-packages\torch\nn\modules\conv.py", line 560, in _conv_forward
+    return F.conv2d(
+           ~~~~~~~~^
+        input, weight, bias, self.stride, self.padding, self.dilation, self.groups
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+torch.AcceleratorError: CUDA error: out of memory
+Search for `cudaErrorMemoryAllocation' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+

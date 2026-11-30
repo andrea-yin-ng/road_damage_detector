@@ -157,7 +157,11 @@ def build_train_loader(cfg, split="train"):
 
     ds = build_dataset(cfg, split, only_damage=(empty_fraction == 0.0))
     t, d = cfg["train"], cfg["data"]
-    common = dict(collate_fn=collate_fn, num_workers=d.get("num_workers", 0), pin_memory=True)
+    nw = d.get("num_workers", 0)
+    # persistent workers: train.py restarts the loader every epoch, and on Windows (spawn)
+    # starting fresh worker processes each time is slow
+    common = dict(collate_fn=collate_fn, num_workers=nw, persistent_workers=nw > 0,
+                  pin_memory=False)   # pinned memory crashed Run 5 on Windows (CachingHostAllocator free())
     seed = cfg.get("seed", 42)
 
     if empty_fraction > 0:

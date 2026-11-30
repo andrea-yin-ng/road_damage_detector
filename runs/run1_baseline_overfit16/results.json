@@ -1,0 +1,67 @@
+{
+  "name": "run1_baseline_overfit16",
+  "seed": 42,
+  "git_commit": "4b59eb33e9e2f2b30c8d9cf0db0b4de1ad48ffca",
+  "git_dirty": true,
+  "config": {
+    "name": "run1_baseline",
+    "seed": 42,
+    "data": {
+      "manifest": "data/manifest.csv",
+      "root": "data/RDD2022",
+      "img_size": 640,
+      "num_workers": 4
+    },
+    "model": {
+      "backbone": "resnet34",
+      "pretrained": true,
+      "fpn_channels": 128,
+      "head_convs": 2,
+      "strip_block": false,
+      "strip_k": 11
+    },
+    "loss": {
+      "focal_alpha": 0.25,
+      "focal_gamma": 2.0,
+      "box_loss": "giou"
+    },
+    "sampling": {
+      "empty_fraction": 0.0,
+      "repeat_factor": false,
+      "rfs_threshold": null
+    },
+    "train": {
+      "total_steps": 500,
+      "batch_size": 16,
+      "lr": 0.01,
+      "momentum": 0.9,
+      "weight_decay": 0.0001,
+      "warmup_iters": 50,
+      "amp": true,
+      "grad_clip": 10.0
+    },
+    "eval": {
+      "iou_thresh": 0.5,
+      "nms_iou": 0.6,
+      "score_thresh_for_f1": null
+    }
+  },
+  "overfit": 16,
+  "device": "cuda",
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "torch": "2.14.1+cu126",
+  "amp": true,
+  "total_steps": 500,
+  "train_images": 16,
+  "started": "2026-11-28 15:47:03",
+  "finished": "2026-11-28 15:53:18",
+  "train_seconds": 375.2,
+  "epochs_started": 500,
+  "final_train_loss_mean_last_50": 0.580943728685379,
+  "final_val": {
+    "loss": 0.5804135203361511,
+    "cls": 0.0016281337011605501,
+    "box": 0.014456667937338352,
+    "ctr": 0.5643287301063538
+  }
+}

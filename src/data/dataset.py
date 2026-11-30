@@ -51,6 +51,11 @@ class RoadDamageDataset(Dataset):
     def __len__(self):
         return len(self.df)
 
+    def image_path(self, rel):
+        """Manifest paths were written on Windows (backslashes); normalise to "/" so they
+        also resolve on Linux / Colab. "/" works on Windows too."""
+        return os.path.join(self.data_root, str(rel).replace("\\", "/"))
+
     def _load_boxes(self, row):
         items = json.loads(row["boxes"]) if isinstance(row["boxes"], str) else []
         if not items:
@@ -61,7 +66,7 @@ class RoadDamageDataset(Dataset):
 
     def __getitem__(self, i):
         row = self.df.iloc[i]
-        img = Image.open(os.path.join(self.data_root, row["image"])).convert("RGB")
+        img = Image.open(self.image_path(row["image"])).convert("RGB")
         w0, h0 = img.size
         boxes, labels = self._load_boxes(row)
 
