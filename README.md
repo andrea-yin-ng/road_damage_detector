@@ -121,7 +121,25 @@ pinned memory (see NOTES.md).
 | 4 + Rare sampling | last | 0.471 | 0.139 | 0.354 | 0.428 | 0.345 | 0.236 | 0.526 | 0.308 | 0.337 |
 | 5 All three | last | 0.488 | 0.145 | 0.374 | 0.453 | 0.375 | 0.273 | 0.528 | 0.318 | 0.123 |
 
-Baseline noise: run Run 1 with seeds 42, 43, 44 and report the spread. Only differences larger than that spread are claimed as real.
+Baseline noise: Run 1 trained with seeds 42, 43 and 44 (`configs/seeds/`), each with the same
+checkpoint selection (all three chose last). Only differences larger than this spread are claimed
+as real. Built by `python seed_spread.py` (details in `runs/seed_spread.md`).
+
+| Metric | seed 42 | seed 43 | seed 44 | min | max | max - min | std (n-1) |
+|---|---|---|---|---|---|---|---|
+| F1@0.5 | 0.446 | 0.447 | 0.436 | 0.436 | 0.447 | 0.011 | 0.006 |
+| AP50 | 0.362 | 0.361 | 0.346 | 0.346 | 0.362 | 0.016 | 0.009 |
+| D00 AP50 | 0.373 | 0.360 | 0.346 | 0.346 | 0.373 | 0.027 | 0.014 |
+| D10 AP50 | 0.274 | 0.270 | 0.268 | 0.268 | 0.274 | 0.006 | 0.003 |
+| D20 AP50 | 0.520 | 0.511 | 0.504 | 0.504 | 0.520 | 0.016 | 0.008 |
+| D40 AP50 | 0.279 | 0.305 | 0.266 | 0.266 | 0.305 | 0.039 | 0.020 |
+| False alarms / image | 0.302 | 0.254 | 0.266 | 0.254 | 0.302 | 0.048 | 0.025 |
+
+Against that spread: adding empty roads (Runs 3 and 5) about halves false alarms per image
+(0.131 and 0.123 vs 0.254-0.302), far outside seed noise. Run 3's AP50 (0.381) is above the best
+seed by about one seed range; the F1 differences of Runs 2, 3 and 5 (0.446-0.453) are within or
+barely above the seed range and are not claimed as real. Run 4's F1 (0.428) is below the range.
+Three seeds only give a rough estimate of the noise.
 
 ## Limitations
 

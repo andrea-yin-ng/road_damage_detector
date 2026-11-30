@@ -326,6 +326,23 @@ seeds the std is rough, so the range (max - min) is reported too.
 it; `--summary-only` gave a byte-identical `runs/summary.json` and README afterwards.
 **Tested:** `tests/test_seed_spread.py`: each seed config equals the baseline apart from name and
 seed, and the spread maths (min/max/range, sample std, a constant column, a missing AP gives None).
+**Result (2026-11-29):** seeds 43 and 44 trained 9000 steps each with pinned memory off
+(seed 42 had it on; speed only). All three seeds chose `last` (val F1 0.4687 / 0.4723 / 0.4802).
+Test metrics across seeds 42 / 43 / 44, then range (max - min) and sample std:
+- F1@0.5: 0.4455 / 0.4473 / 0.4362; range 0.0111, std 0.0060.
+- AP50: 0.3618 / 0.3612 / 0.3460; range 0.0158, std 0.0089.
+- D00 AP50: 0.3733 / 0.3596 / 0.3461; range 0.0273, std 0.0136.
+- D10 AP50: 0.2744 / 0.2697 / 0.2680; range 0.0064, std 0.0033.
+- D20 AP50: 0.5200 / 0.5107 / 0.5037; range 0.0163, std 0.0082.
+- D40 AP50: 0.2794 / 0.3047 / 0.2662; range 0.0385, std 0.0196 (the noisiest).
+- False alarms / image: 0.3015 / 0.2538 / 0.2663; range 0.0477, std 0.0247.
+
+**What it means for Runs 2 to 5:** the drop in false alarms from adding empty roads (Run 3 0.131,
+Run 5 0.123, against a baseline of 0.254 to 0.302) is far larger than seed noise and is real.
+Run 3's AP50 (0.381) beats the best seed (0.362) by about one seed range, which is suggestive
+but not solid. The F1 of Runs 2, 3 and 5 (0.446 to 0.453) is within or barely above the seed
+range, so no F1 gain is claimed. Run 4's F1 (0.428) is below the range. D40 is too noisy to
+read much into Run 4's 0.308 or Run 5's 0.318. Three seeds give only a rough noise estimate.
 
 ## Running the tests
 `.venv/Scripts/python.exe -m pytest tests/` (or `python -m pytest tests/` in an activated venv).

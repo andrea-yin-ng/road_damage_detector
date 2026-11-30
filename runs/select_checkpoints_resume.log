@@ -1,0 +1,45 @@
+run1_baseline: val F1 step3000 0.4277, step6000 0.4337, last 0.4687 -> last
+run2_strip: val F1 step3000 0.4137, step6000 0.4616, last 0.4913 -> last
+run3_empty: val F1 step3000 0.3976, step6000 0.4863, last 0.4826 -> step6000
+=== run4_rare last.pt
+val: 1001 images, best F1 0.4709 at score >= 0.50 (frozen)
+test: 1001 images | mAP 0.1391  AP50 0.3536  F1 0.4284 (P 0.473 R 0.392)  false alarms/img 0.337 on 398 empty images
+per-class AP50: D00 0.3453  D10 0.2356  D20 0.5258  D40 0.3076
+wrote C:\Users\patel\road_damage_detector\runs\run4_rare\test_metrics_last.json and C:\Users\patel\road_damage_detector\runs\run4_rare\test_examples_last.png
+run4_rare: val F1 step3000 0.4267, step6000 0.4664, last 0.4709 -> last
+=== run5_all step_3000.pt
+val: 1001 images, best F1 0.4036 at score >= 0.48 (frozen)
+test: 1001 images | mAP 0.1184  AP50 0.3098  F1 0.3935 (P 0.447 R 0.351)  false alarms/img 0.151 on 398 empty images
+per-class AP50: D00 0.3405  D10 0.1820  D20 0.4757  D40 0.2409
+wrote C:\Users\patel\road_damage_detector\runs\run5_all\test_metrics_step3000.json and C:\Users\patel\road_damage_detector\runs\run5_all\test_examples_step3000.png
+=== run5_all step_6000.pt
+val: 1001 images, best F1 0.4766 at score >= 0.48 (frozen)
+test: 1001 images | mAP 0.1434  AP50 0.3712  F1 0.4475 (P 0.479 R 0.420)  false alarms/img 0.214 on 398 empty images
+per-class AP50: D00 0.3898  D10 0.2636  D20 0.5300  D40 0.3014
+wrote C:\Users\patel\road_damage_detector\runs\run5_all\test_metrics_step6000.json and C:\Users\patel\road_damage_detector\runs\run5_all\test_examples_step6000.png
+=== run5_all last.pt
+val: 1001 images, best F1 0.4877 at score >= 0.51 (frozen)
+test: 1001 images | mAP 0.1446  AP50 0.3738  F1 0.4533 (P 0.558 R 0.382)  false alarms/img 0.123 on 398 empty images
+per-class AP50: D00 0.3754  D10 0.2734  D20 0.5281  D40 0.3184
+wrote C:\Users\patel\road_damage_detector\runs\run5_all\test_metrics_last.json and C:\Users\patel\road_damage_detector\runs\run5_all\test_examples_last.png
+run5_all: val F1 step3000 0.4036, step6000 0.4766, last 0.4877 -> last
+Checkpoint chosen per run by best val F1 (its own val-chosen score threshold); test numbers are for that checkpoint only.
+
+| Run | Checkpoint | Val F1 | mAP@[.5:.95] | AP50 | F1@0.5 | D00 AP50 | D10 AP50 | D20 AP50 | D40 AP50 | False alarms / image |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 Baseline | last | 0.469 | 0.141 | 0.362 | 0.446 | 0.373 | 0.274 | 0.520 | 0.279 | 0.302 |
+| 2 + Strip | last | 0.491 | 0.141 | 0.369 | 0.452 | 0.373 | 0.282 | 0.529 | 0.291 | 0.329 |
+| 3 + Empty roads | 6000 | 0.486 | 0.148 | 0.381 | 0.446 | 0.401 | 0.280 | 0.538 | 0.304 | 0.131 |
+| 4 + Rare sampling | last | 0.471 | 0.139 | 0.354 | 0.428 | 0.345 | 0.236 | 0.526 | 0.308 | 0.337 |
+| 5 All three | last | 0.488 | 0.145 | 0.374 | 0.453 | 0.375 | 0.273 | 0.528 | 0.318 | 0.123 |
+
+Val F1 of every checkpoint:
+
+| Run | step 3000 | step 6000 | last (9000) |
+|---|---|---|---|
+| 1 Baseline | 0.4277 | 0.4337 | 0.4687 |
+| 2 + Strip | 0.4137 | 0.4616 | 0.4913 |
+| 3 + Empty roads | 0.3976 | 0.4863 | 0.4826 |
+| 4 + Rare sampling | 0.4267 | 0.4664 | 0.4709 |
+| 5 All three | 0.4036 | 0.4766 | 0.4877 |
+wrote runs/summary.json, runs/summary.md and the Results table in README.md
