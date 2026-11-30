@@ -344,5 +344,27 @@ but not solid. The F1 of Runs 2, 3 and 5 (0.446 to 0.453) is within or barely ab
 range, so no F1 gain is claimed. Run 4's F1 (0.428) is below the range. D40 is too noisy to
 read much into Run 4's 0.308 or Run 5's 0.318. Three seeds give only a rough noise estimate.
 
+## scripts/compare_figures.py
+**What:** `python scripts/compare_figures.py` makes side-by-side slide figures,
+`runs/figures/compare_<n>.png`: Run 1 (`last.pt`, threshold 0.52) on the left and Run 3
+(`step_6000.pt`, threshold 0.49) on the right. Each run's threshold is read from its
+`test_metrics` file. Real boxes are green, drawn 3 px outside the box so they stay visible
+under a matching prediction; predictions are red with class and score. Labels that would
+overlap are nudged up.
+**Picks (rules fixed before looking):**
+- compare_1-3: empty test images where Run 1 has at least one box at or above its threshold and
+  Run 3 has none. The 3 with the highest Run 1 top score were picked. 67 of the 398 empty test
+  images qualified.
+- compare_4-5: damage images where both runs match every real box (class, IoU > 0.5) and raise
+  no extra box. The 2 with the most real boxes were picked. 86 of 603 damage images qualified.
+**Result (2026-11-29):** compare_1 India_002267 (Run 1: D00 0.75), compare_2 Norway_005493
+(D00 0.74), compare_3 Japan_013012 (D00 0.72); compare_4 United_States_003295 and compare_5
+United_States_004550, each with 3 real boxes (2 D00, 1 D10) that both runs find.
+Note: "false alarm" means no labelled damage. Some flagged spots may be faint, unlabelled
+cracks. The US images are Google Street View photos and carry its watermark.
+**Tested:** `tests/test_compare_figures.py`: both selection rules on hand-made predictions
+(threshold edge cases, a wrong class, an extra box, a box below threshold, ordering) and that
+`draw_pair` writes a two-panel image. The five real figures were checked by eye.
+
 ## Running the tests
 `.venv/Scripts/python.exe -m pytest tests/` (or `python -m pytest tests/` in an activated venv).
