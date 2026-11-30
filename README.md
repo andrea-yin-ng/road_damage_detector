@@ -141,6 +141,8 @@ seed by about one seed range; the F1 differences of Runs 2, 3 and 5 (0.446-0.453
 barely above the seed range and are not claimed as real. Run 4's F1 (0.428) is below the range.
 Three seeds only give a rough estimate of the noise.
 
+- Run 4's D10 AP50 (0.236) is well below the baseline seed range (0.268–0.274), so repeat-factor sampling's drop on transverse cracks looks real.
+
 ## Limitations
 
 - Numbers are on our own split, so they are not directly comparable to official challenge F1 scores.
