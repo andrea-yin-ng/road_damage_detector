@@ -15,13 +15,16 @@ Given a dashcam or phone image, the model draws a box around every piece of dama
 | Head | Anchor-free, FCOS-style, focal loss (written by us) |
 | Rule | No YOLO and no ready-made detector (no `torchvision.models.detection`) |
 
-The three problems and our fix for each:
+The three problems and the hypotheses tested in our ablations:
 
-| Problem | Fix | How we prove it |
+| Problem | Proposed change | Evaluation |
 |---|---|---|
-| Thin cracks are hard to see | Strip convolutions (1xk and kx1) in the neck | Crack AP (D00, D10) goes up |
-| Look-alikes (shadows, manholes, markings) cause false alarms | 25% empty-road images in every batch | False alarms per image drop |
-| Rare damage is under-learned | Repeat-factor sampling | Pothole and transverse-crack AP go up |
+| Thin cracks are hard to see | Strip convolutions (1xk and kx1) in the neck | Compare crack AP50 (D00, D10) with baseline seed variation |
+| Look-alikes (shadows, manholes, markings) cause false alarms | 25% empty-road images in every batch | Compare false alarms per image at validation-selected thresholds |
+| Rare damage is under-learned | Repeat-factor sampling | Compare pothole and transverse-crack AP50; report decreases as well as increases |
+
+Our strip block is inspired by the directional kernels in [StripRFNet](https://arxiv.org/abs/2510.16115).
+It is a custom residual FPN block, rather than a reproduction of that paper's complete architecture.
 
 ## Experiments (one change per run, same data and seed)
 
@@ -38,13 +41,21 @@ Run 1 trains on damage-containing images only, so Run 3 isolates the effect of a
 ## Setup
 
 ```bash
-git clone https://github.com/andrea-yin-ng/road-damage-detector.git
-cd road-damage-detector
+git clone https://github.com/andrea-yin-ng/road_damage_detector.git
+cd road_damage_detector
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-On Colab: `!git clone ...` then `!pip install -r requirements.txt`. Keep the dataset on the GPU machine, not in git.
+On Colab, run the following in a notebook cell:
+
+```python
+!git clone https://github.com/andrea-yin-ng/road_damage_detector.git
+%cd road_damage_detector
+%pip install -r requirements.txt
+```
+
+Keep the dataset on the GPU machine, not in git.
 
 ## Data
 
@@ -141,7 +152,14 @@ seed by about one seed range; the F1 differences of Runs 2, 3 and 5 (0.446-0.453
 barely above the seed range and are not claimed as real. Run 4's F1 (0.428) is below the range.
 Three seeds only give a rough estimate of the noise.
 
-- Run 4's D10 AP50 (0.236) is well below the baseline seed range (0.268–0.274), so repeat-factor sampling's drop on transverse cracks looks real.
+- Run 4's D10 AP50 (0.236) is below the baseline seed range (0.268–0.274). Together with its lower F1, this is a negative result for repeat-factor sampling under this training schedule.
+
+### What the experiments support
+
+- **Empty-road training gives the clearest benefit.** Run 3 reduces false alarms per image from 0.302 to 0.131 (56.6%); Run 5 reaches 0.123 (59.3% below the seed-42 baseline). Both are below the full baseline seed range of 0.254–0.302. These comparisons use each model's validation-selected threshold; they do not establish performance at matched recall.
+- **Strip-block gains are modest.** Run 2 leaves D00 AP50 unchanged at 0.373 and raises D10 AP50 from 0.274 to 0.282. Its F1 gain of 0.006 is smaller than the baseline seed spread of 0.011. Additional seeds for the strip model are needed before claiming a reliable improvement.
+- **Rare sampling does not improve overall detection here.** Run 4 lowers F1 from 0.446 to 0.428 and D10 AP50 from 0.274 to 0.236. D40 AP50 rises from 0.279 to 0.308, only slightly above the baseline seed maximum of 0.305.
+- **The combined run does not isolate individual effects.** Run 5 has the lowest reported false-alarm rate and an F1 of 0.453, but its F1 difference is smaller than the baseline seed spread. Its result does not show that all three changes independently help.
 
 ## Limitations
 
@@ -156,6 +174,6 @@ Three seeds only give a rough estimate of the noise.
 - Arya et al., *Crowdsensing-based Road Damage Detection Challenge (CRDDC'2022)*, 2022. https://arxiv.org/abs/2211.11362
 - Maeda et al., *Road damage detection and classification using deep neural networks with smartphone images*, 2018. https://arxiv.org/abs/1801.09454
 - Lin et al., *Focal Loss for Dense Object Detection*, 2017. https://arxiv.org/abs/1708.02002
-- Tian et al., *FCOS: Fully Convolutional One-Stage Object Detection*, ICCV 2019. *(add link and verify)*
-- Gupta et al., *LVIS: A Dataset for Large Vocabulary Instance Segmentation*, CVPR 2019 (repeat-factor sampling). *(add link and verify)*
-- StripRFNet (2025), strip convolutions for road damage. *(add full citation from the report)*
+- Zhi Tian, Chunhua Shen, Hao Chen, and Tong He. *FCOS: Fully Convolutional One-Stage Object Detection*. ICCV, 2019. https://arxiv.org/abs/1904.01355
+- Agrim Gupta, Piotr Dollar, and Ross Girshick. *LVIS: A Dataset for Large Vocabulary Instance Segmentation*. CVPR, 2019. Repeat-factor sampling reference. https://openaccess.thecvf.com/content_CVPR_2019/html/Gupta_LVIS_A_Dataset_for_Large_Vocabulary_Instance_Segmentation_CVPR_2019_paper.html
+- Jianhan Lin, Yuchu Qin, Shuai Gao, Yikang Rui, Jie Liu, and Yanjie Lv. *StripRFNet: A Strip Receptive Field and Shape-Aware Network for Road Damage Detection*. arXiv:2510.16115, 2025. https://arxiv.org/abs/2510.16115
