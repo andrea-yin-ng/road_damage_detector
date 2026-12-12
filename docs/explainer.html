@@ -1,0 +1,1551 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Road Damage Detector: how it works (DATA 255, Group 4)</title>
+<style>
+:root {
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --line: #dcdcdc;
+  --s1: #257de0; --s2: #f47230; --band: #efefef;
+  --accent: #1757ac; --good-bg: #e6f4ea; --good-ink: #006c10;
+  --bad-bg: #fdecec; --bad-ink: #b3261e; --code: #f1f1f1;
+  --real: #006c10; --sugg: #8a5a00; --noise: #666666; --neg: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --line: #333333;
+    --s1: #338ced; --s2: #e76624; --band: #383838;
+    --accent: #84b9f3; --good-bg: #13301b; --good-ink: #53c556;
+    --bad-bg: #3a1716; --bad-ink: #ff8a80; --code: #262626;
+    --real: #53c556; --sugg: #f2c14e; --noise: #9c9c9c; --neg: #ff8a80;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); max-width: 1180px; margin: 0 auto; gap: 32px; padding: 24px; }
+nav.toc { position: sticky; top: 16px; align-self: start; font-size: 14px; max-height: calc(100vh - 32px); overflow: auto; }
+nav.toc ol { padding-left: 20px; margin: 8px 0; }
+nav.toc a { color: var(--ink2); text-decoration: none; }
+nav.toc a:hover { color: var(--accent); }
+main { min-width: 0; max-width: 860px; }
+header h1 { font-size: 28px; line-height: 1.25; margin: 0 0 6px; }
+header p { color: var(--ink2); margin: 4px 0; }
+details.sec { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; margin: 16px 0; }
+details.sec > summary { cursor: pointer; padding: 14px 20px; font-size: 20px; font-weight: 650; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+details.sec > summary::-webkit-details-marker { display: none; }
+details.sec > summary::before { content: "▸"; color: var(--ink2); margin-right: 8px; transition: transform .15s; display: inline-block; }
+details.sec[open] > summary::before { transform: rotate(90deg); }
+summary .t { flex: 1; }
+summary .mins { font-size: 13px; font-weight: 400; color: var(--ink2); white-space: nowrap; }
+.body { padding: 0 24px 20px; }
+.src { font-size: 12.5px; color: var(--ink2); border-top: 1px dashed var(--line); padding-top: 8px; margin-top: 16px; }
+.src code { font-size: 12px; }
+h3 { font-size: 17px; margin: 22px 0 6px; }
+code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: 14px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 10px 0; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--ink2); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+.callout { border-left: 3px solid var(--accent); padding: 6px 14px; margin: 12px 0; background: var(--page); border-radius: 0 6px 6px 0; }
+.tag { display: inline-block; font-size: 12px; font-weight: 650; padding: 1px 8px; border-radius: 10px; border: 1.5px solid currentColor; margin-right: 6px; white-space: nowrap; }
+.tag.real { color: var(--real); } .tag.sugg { color: var(--sugg); } .tag.noise { color: var(--noise); } .tag.neg { color: var(--neg); }
+ul.findings { list-style: none; padding-left: 0; } ul.findings li { margin: 8px 0; }
+figure { margin: 14px 0; } figcaption { font-size: 13px; color: var(--ink2); margin-top: 6px; }
+.imgscroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+.imgscroll img { display: block; height: 320px; width: auto; }
+svg text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.chart { width: 100%; height: auto; display: block; }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--ink2); margin: 4px 0; }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--axis); border-radius: 6px; padding: 6px 10px; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,.15); display: none; z-index: 10; max-width: 280px; }
+.formula { font-family: ui-monospace, Consolas, monospace; background: var(--code); padding: 8px 12px; border-radius: 6px; display: inline-block; }
+/* questions */
+.quiz { margin-top: 18px; border-top: 2px solid var(--line); padding-top: 10px; }
+.quiz h3 { margin-top: 6px; }
+.q { margin: 14px 0 18px; }
+.q .qt { font-weight: 600; margin-bottom: 6px; }
+.q .kind { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink2); margin-right: 6px; }
+.q .prof { font-size: 11.5px; color: var(--accent); font-weight: 700; margin-right: 6px; }
+.opts { display: grid; gap: 6px; }
+.opt { text-align: left; font: inherit; font-size: 15px; color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+.opt:hover:not(:disabled) { border-color: var(--accent); }
+.opt:disabled { cursor: default; }
+.opt.right { background: var(--good-bg); border-color: var(--good-ink); }
+.opt.wrong { background: var(--bad-bg); border-color: var(--bad-ink); }
+.fb { margin-top: 8px; font-size: 14.5px; padding: 8px 12px; border-radius: 8px; background: var(--page); border: 1px solid var(--line); }
+.fb b.ok { color: var(--good-ink); } .fb b.no { color: var(--bad-ink); }
+.btn { font: inherit; font-size: 15px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--surface); cursor: pointer; }
+.btn.secondary { background: transparent; color: var(--accent); }
+.progress { font-size: 13px; color: var(--ink2); }
+.score { font-size: 22px; font-weight: 700; }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } nav.toc { position: static; max-height: none; } }
+</style>
+</head>
+<body>
+<div id="tip" role="tooltip"></div>
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <strong>Contents</strong>
+  <ol>
+    <li><a href="#problem">The problem</a></li>
+    <li><a href="#data">The data</a></li>
+    <li><a href="#model">The model</a></li>
+    <li><a href="#targets">Target assignment</a></li>
+    <li><a href="#loss">The loss</a></li>
+    <li><a href="#fixes">The three fixes</a></li>
+    <li><a href="#train">Training and evaluation</a></li>
+    <li><a href="#results">Results</a></li>
+    <li><a href="#classcount">The rare-sampling class count</a></li>
+    <li><a href="#behavior">Training behaviour</a></li>
+    <li><a href="#problems">Problems we hit</a></li>
+    <li><a href="#repo">Map of the repo</a></li>
+    <li><a href="#final">Final quiz (15 questions)</a></li>
+  </ol>
+  <p style="color:var(--ink2)">Reading: about 15 min.<br>Questions are extra.</p>
+</nav>
+
+<main>
+<header>
+  <h1>How our road damage detector works</h1>
+  <p>DATA 255, Group 4. A walk through the system following one photo, from the dataset to the final score. Each section ends with a few questions; the last section is a 15-question quiz.</p>
+  <p>Every number comes from our run outputs or code; the source is named at the end of each section.</p>
+</header>
+
+<!-- 1 -->
+<details class="sec" id="problem" open>
+<summary><span class="t">1. The problem</span><span class="mins">1 min</span></summary>
+<div class="body">
+<p>We take a road photo from a phone or dashcam and draw a box around every piece of damage, labelled with one of four classes from RDD2022 (Road Damage Dataset 2022):</p>
+<table>
+<tr><th>Class</th><th style="text-align:left">What it looks like</th></tr>
+<tr><td>D00</td><td style="text-align:left">Longitudinal crack: runs along the direction of travel</td></tr>
+<tr><td>D10</td><td style="text-align:left">Transverse crack: runs across the road</td></tr>
+<tr><td>D20</td><td style="text-align:left">Alligator crack: a net of cracks, like reptile skin</td></tr>
+<tr><td>D40</td><td style="text-align:left">Pothole</td></tr>
+</table>
+<p>Three things make this hard, and each one gets its own fix later (section 6):</p>
+<ol>
+  <li><b>Thin cracks.</b> A crack can be hundreds of pixels long but only one or two wide. A normal 3×3 convolution window sees mostly road around it.</li>
+  <li><b>Look-alikes.</b> Shadows, manhole covers, tar patches and lane markings look like damage. A model that has never been shown them as "nothing here" raises false alarms.</li>
+  <li><b>Rare classes.</b> Potholes (D40) are the rarest class: 1,509 of the 11,661 training boxes.</li>
+</ol>
+<div class="callout"><b>The no-YOLO rule.</b> We must design the detector ourselves: no YOLO (You Only Look Once), no <code>torchvision.models.detection</code>, no pretrained detector. The only pretrained part is the ResNet-34 (Residual Network, 34 layers) backbone with ImageNet weights. That makes each of our three fixes measurable on its own, because no ready-made detector hides their effect.</div>
+<p class="src">Source: <code>README.md</code> (classes, challenges, rule), <code>CLAUDE.md</code> (project rules), train box counts from <code>data/manifest.csv</code>.</p>
+<div class="quiz" data-section="problem"></div>
+</div>
+</details>
+
+<!-- 2 -->
+<details class="sec" id="data">
+<summary><span class="t">2. The data</span><span class="mins">1 min</span></summary>
+<div class="body">
+<p><code>scripts/prepare_manifest.py</code> samples a fixed slice of 10,000 labelled images from RDD2022 with seed 42, drops <code>China_Drone</code> (its photos look straight down), and splits 80/10/10, stratified by country, so each split has the same country mix. Six countries remain: China (motorbike), Czech Republic, India, Japan, Norway, United States. The result is <code>data/manifest.csv</code>, and every run reads the same file.</p>
+<table>
+<tr><th>Split</th><th>Images</th><th>With damage</th><th>Empty (no boxes)</th></tr>
+<tr><td>Train</td><td>7,998</td><td>4,832</td><td>3,166</td></tr>
+<tr><td>Val</td><td>1,001</td><td>570</td><td>431</td></tr>
+<tr><td>Test</td><td>1,001</td><td>603</td><td>398</td></tr>
+</table>
+<p><b>Empty images</b> are real road photos with no labelled damage. Runs 1, 2 and 4 train only on the 4,832 damage images; Runs 3 and 5 also use the empty ones. Val and test always contain both, so every run is scored on the same 1,001 images, and we can count false alarms on empty roads.</p>
+<p>Each image is resized so its long side is 640 pixels, padded to a 640×640 grey square, and (training only) lightly colour-jittered and flipped left-right half the time. The boxes are scaled and flipped with it.</p>
+<p><b>Windows path fix.</b> The manifest was written on Windows, so paths look like <code>Japan\train\images\Japan_000001.jpg</code>. On Linux a backslash is just a character in a file name, so joining those paths gave files that don't exist. <code>dataset.image_path()</code> now replaces <code>\</code> with <code>/</code> before joining, and <code>/</code> works on both systems. The manifest itself is unchanged.</p>
+<p class="src">Source: <code>data/manifest.csv</code> (counts), <code>README.md</code> (how the slice is built), <code>src/data/dataset.py</code> (resize, augmentation, path fix).</p>
+<div class="quiz" data-section="data"></div>
+</div>
+</details>
+
+<!-- 3 -->
+<details class="sec" id="model">
+<summary><span class="t">3. The model: backbone → FPN → head</span><span class="mins">1.5 min</span></summary>
+<div class="body">
+<p>The model is FCOS-style (Fully Convolutional One-Stage detection): it has no anchor boxes. Every cell of a feature map directly predicts "is there damage centred near me, of which class, and how far are the box edges?"</p>
+<figure>
+<svg class="chart" viewBox="0 0 960 480" role="img" aria-labelledby="archTitle archDesc">
+<title id="archTitle">Model architecture with tensor shapes for a 640×640 input</title>
+<desc id="archDesc">Input 3×640×640 goes through the ResNet-34 stem to 64×160×160, then C3 128×80×80, C4 256×40×40 and C5 512×20×20. The FPN makes P3 to P7 with 128 channels at 80, 40, 20, 10 and 5 cells per side. A shared head outputs class scores (4 channels), ltrb distances (4) and centerness (1) on every level.</desc>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--ink2)"/></marker></defs>
+<g style="fill:var(--ink2)" font-size="13" font-weight="600">
+  <text x="95" y="28" text-anchor="middle">Input</text>
+  <text x="325" y="28" text-anchor="middle">Backbone: ResNet-34 (pretrained)</text>
+  <text x="585" y="28" text-anchor="middle">Neck: FPN (ours)</text>
+  <text x="840" y="28" text-anchor="middle">Head (ours, shared by all levels)</text>
+</g>
+<g font-size="11" style="fill:var(--ink2)">
+  <text x="934" y="84" text-anchor="end"></text>
+</g>
+<g id="archboxes"></g>
+<g style="stroke:var(--ink2)" stroke-width="1.5" fill="none" marker-end="url(#ah)">
+  <path d="M95,103 L95,135"/>
+  <path d="M180,160 C210,160 210,80 238,80"/>
+  <path d="M325,103 L325,135"/><path d="M325,183 L325,215"/>
+  <path d="M410,80 L498,80"/><path d="M410,160 L498,160"/><path d="M410,240 L498,240"/>
+  <path d="M560,215 L560,185"/><path d="M560,135 L560,105"/>
+  <path d="M560,263 L560,295"/><path d="M560,343 L560,375"/>
+  <path d="M670,80 L728,80"/><path d="M670,160 L728,160"/><path d="M670,240 L728,240"/><path d="M670,320 L728,320"/><path d="M670,400 L728,400"/>
+</g>
+<g font-size="11" style="fill:var(--ink2)">
+  <text x="454" y="73" text-anchor="middle">1×1 conv</text><text x="454" y="153" text-anchor="middle">1×1 conv</text><text x="454" y="233" text-anchor="middle">1×1 conv</text>
+  <text x="568" y="124">upsample ×2, add</text><text x="568" y="204">upsample ×2, add</text>
+  <text x="568" y="284">3×3 conv, stride 2</text><text x="568" y="364">3×3 conv, stride 2</text>
+</g>
+<g font-size="12" style="fill:var(--ink2)">
+  <text x="20" y="455">Strip block (Runs 2 and 5) sits on every P level and keeps the shape. Cells in total: 6,400 + 1,600 + 400 + 100 + 25 = 8,525.</text>
+</g>
+</svg>
+<figcaption>Shapes are channels × height × width for one 640×640 image, printed from the real model. "Stride" = how many input pixels one cell covers in each direction.</figcaption>
+</figure>
+<p><b>Backbone.</b> ResNet-34 turns the image into feature maps. Each stage halves the resolution and adds channels, so C3, C4 and C5 have strides 8, 16 and 32: one cell of C5 summarises a 32×32-pixel patch. Its batch-normalisation layers are frozen because our batches (16 images) are small.</p>
+<p><b>Neck: FPN (Feature Pyramid Network).</b> Fine maps know <i>where</i> things are; coarse maps know better <i>what</i> they are. The FPN projects C3–C5 to 128 channels with 1×1 convolutions, then adds each upsampled coarse map into the finer one, so P3 gets both. Two extra stride-2 convolutions make P6 and P7 (strides 64 and 128) for very large damage. So P3–P7 are five levels with 80, 40, 20, 10 and 5 cells per side.</p>
+<p><b>Head.</b> The same small network runs on every level (two 3×3 convolutions with GroupNorm and ReLU, Rectified Linear Unit, per branch). For every cell it outputs:</p>
+<ul>
+  <li><b>Class scores</b> (4 numbers): one logit per class. Sigmoid gives "probability that a damage of this class is centred here".</li>
+  <li><b>ltrb distances</b> (4 numbers): left, top, right, bottom distance in pixels from the cell centre to the box edges. Computed as exp(scale·raw)·stride, so they are always positive and start at about one cell.</li>
+  <li><b>Centerness</b> (1 number): how close this cell is to the centre of its box, 1 at the centre and falling toward 0 at an edge.</li>
+</ul>
+<p>At test time a cell's score is √(class probability × centerness), so edge cells, which predict worse boxes, rank lower. Cells under 0.05 are dropped, at most 1,000 per level are kept, NMS (Non-Maximum Suppression, IoU 0.6, per class) removes duplicates, and at most 100 boxes per image survive. The model has 22,738,894 parameters (24,543,694 with the strip block).</p>
+<p class="src">Source: <code>src/model/backbone.py</code>, <code>neck.py</code>, <code>head.py</code>, <code>detector.py</code>; shapes and parameter counts printed from <code>RoadDamageDetector</code> on a 640×640 input; NMS IoU from <code>configs/*.yaml</code>.</p>
+<div class="quiz" data-section="model"></div>
+</div>
+</details>
+
+<!-- 4 -->
+<details class="sec" id="targets">
+<summary><span class="t">4. Target assignment: which cell learns which box</span><span class="mins">1.5 min</span></summary>
+<div class="body">
+<p>Before computing a loss, we decide which cells are <b>positive</b> (responsible for a box) and what they should predict. A cell is positive for a box if:</p>
+<ol>
+  <li>its centre lies strictly inside the box, and</li>
+  <li>the largest of its four distances to the box edges falls in its level's size range:</li>
+</ol>
+<table>
+<tr><th>Level</th><th>Stride</th><th>Largest distance (px)</th></tr>
+<tr><td>P3</td><td>8</td><td>0 to 64</td></tr>
+<tr><td>P4</td><td>16</td><td>64 to 128</td></tr>
+<tr><td>P5</td><td>32</td><td>128 to 256</td></tr>
+<tr><td>P6</td><td>64</td><td>256 to 512</td></tr>
+<tr><td>P7</td><td>128</td><td>512 and up</td></tr>
+</table>
+<p>So small damage is learned on fine levels and large damage on coarse ones. Ranges are half-open: exactly 64 belongs to P4. If one cell qualifies for two boxes, <b>it goes to the smallest box</b>: the big box has plenty of other cells, but the small one may have only a few.</p>
+<figure>
+<div class="imgscroll"><img alt="Positive cells for three test boxes on each pyramid level: a small box gets 35 cells on P3; two crossing boxes get cells on P4 and P5; P6 and P7 get none." src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAADIAAAAKACAIAAADR2XVyAAAy00lEQVR4nO3da4xUhd348bPLYnSRlsoqYBRtsXb7osYKQVL+ar2BsUixl7SC3ErxklRqI0IVSq2IoLWmVWNib+qyCyZtlV5EomK99MJDI6j1BfqEx7TWKhWrYoqxAvtPnT7zTGd2h5kfczmz8/m88TB7bntI/M0Zv55p6ezsTAAAAAAAAAAAAChfa2AbAAAAAAAAAAAABFgAAAAAAAAAAABxnoAFAAAAAAAAAAAQJMACAAAAAAAAAAAIEmABAAAAAAAAAAAECbAAAAAAAAAAAACCBFgAAAAAAAAAAABBAiwAAAAAAAAAAICgpg6w1q9f39XVNWjQoAPZSVtb26mnnlq5kwKAplORiVwKUxsAaj9/C5nIADQt8xcAmmoif+hDH7r44osnT55c7QMBkPYAa+vWrV1dXXfffXdPT8/HPvaxgw8++Oabb+7q6vrZz3522mmnFd/v/Pnz81457rjjLrjggrwXN2/eXGQnEyZMWLt27d13393d3X3iiScWWbPPne9XR0fHrFmz2tvbb7vttp6enttuu23o0KF567S2ti5ZsuSee+7p7u4++uijc3906qmnPvXUU3v27DnvvPOGDx9e7tH7O//MpYv9RhmFf1Of+MQnHnrooa73fPWrXz2QUwWg2vLmb97cqcH8TZJk6NChK1eu/MMf/rDfaVjK4UqcyL29vcVn7n7PM0mSz372s93d3ffdd9/EiRML30ukcGoXnvPQoUOLvDMBoDbzt6x7qIrM3z7vuPNmRDXm7969e8udp4W7ylu/8OrlvZdI4UQu/d0OANWbv2X927gi83e/n/1Wb/6WOz3z9tPne5XiMz2F89f9L0Aa5m/mVrSrq2vt2rW///3v6/L5c+A+tPgJlDiRTz755HLnablHv/XWW3fv3j158mQjGKAZtHR2dvb3s82bN48fPz5JkuOPP37FihUbNmzo7e398Y9/fPjhh99zzz1nnnlmkf1mty2u+GobN26cPXv2X/7yl9GjR99+++1TpkxJKipz9IULF+7cufOuu+6aO3fuYYcd9p3vfCd3nQsuuGDEiBHf/e53zzrrrE9/+tOXXXZZ5vUhQ4b88Ic//PCHPzxu3Ljzzjtv1KhR3//+9yt4Vgeyh3nz5uX9TU2dOrW9vf2ee+6pyBkCUFV58/fzn/983twpZdsSD9Gf7u7uDRs2LFiwILNaf9OwUjLnU8rMLX6ehx122Pe+973Zs2cfe+yxt95666c+9anC9xJpm9qF51z8nQkAtZm/q1evLv0eqiLzt/A+rnBGlPk7lXo+gXmau5/C9QvvQAunfNomcrXf7QBQyvy99957S/+3cUXmb+A+9ABlzic2PXP30+fnvfud6Wmbv+5/AdLz+XOSJJ/73OeOPPLIW265pZRtSzxEfw7wPvTAZc4wNk8DBzKCAZpESV9B+Pzzzx911FE/+clPVq9enYl59+zZk7fOhRdeeN999917770TJ0687LLL2tvbf/SjH2XmyvXXXz9z5sxs7zx8+PDbb7+9u7t75cqVmW3f97733XjjjXfeeWd3d/cJJ5yQ3ecbb7wxbNiwJEmGDRvW3t5e5Ii5MfWyZcu6urp6enqeffbZIjvPOu2009avX5952mThk73OO++8e++9N0mSxx57LPf/ebriiiu6urr27duXJMnTTz99yimnFO558+bNV155Zfd7jjrqqI6OjjvuuKO7u/uOO+7o6Ojo8/zzLl2SJPfdd9+IESOSJDnooIM2bNgwbNiwvF8nbz9JkhT+TR1++OGvvvpqKX/XAKRHZv4Wzp1qz98kSS6//PLu7u79TsPKTuRSZm6evPMcNmxYT0/Pvn37Xn755cxbiML3Emmb2oXnXPydCQC1mb/F76GqMX8L7+MKZ0Q15m9snuYqXL/w6hVO+bRN5OLvdgCozfwt/d6zUvO33PvQSs3f2PTM1ed7lf3O9LTNX/e/AOn5/LmlpWXGjBk9PT11+fy53PvQSk3k2DzNkz365s2bL7/88tWrV69bt+6ss87K5NTt7e1dXV3PPfecEQzQDNpKWWnChAnbtm3btWtXkiQ33HDDpEmTLr300rx1Lr300kmTJo0YMeLiiy9evHjxzJkz582bl7ndWr9+/W9+85vsmosWLXrggQd++ctfnnnmmeeee27mle7u7meeeWbUqFG33377+eefn1nzmmuu6enp+dOf/nTMMccUfulD7hF/+9vfZl+/9tprMz/dtGlTkZ1nDR8+fOfOnUmSvPrqq4WPfzz22GPPeM+uXbuy7xjGjh17xBFHPPDAA9/61reSJHnppZeOPfbYwut20EEHPfvss9/+9renTp369a9//e23377//vt/8YtfTJ06ddGiRRMnTiw8/1tvvTV76TIefPDBM844Y+3atSeffPITTzyxcOHCvF+n8DoU/k0dccQRxxxzzJe+9KU333xz1apVf/7zn0v5ewegvjLzt3DuVHv+JkmSmYzFp2HFJ3IpMzdP3nn+z3uSJJk8efKvf/3rPt9LpG1qF55z8XcmANRm/ha/h6rG/C28jyucEdWYv7F5Wnz9wqtXOOXTNpGLv9sBoDbz9yMf+UiJ956Vmr/l3odWav7GpmeuPt+r7Hemp23+uv8FSMnnz0mSnH766X/84x9fe+21unz+XO59aKUmcmye9mfw4MGvv/76zJkzjz766K6urocffnjt2rVf+9rXZs2aNWjQICMYoNkDrMGDB3d1dbW0tLz11ltLly7NvLh48eIHH3zw/PPPz4yurMcff/yGG25Ys2bN4sWLc1/ft2/f7373u9xXxo8f/41vfCNJkkcffTTzfxFNnDhx9OjRmZ+2t7cPGjRo7969mbl45ZVXPvjgg+ecc87ZZ5/96KOPlnLEzDMzTz/99OnTpxfZeYkGDx7817/+ddasWZMmTbruuuvmzp170EEHLVq0KPeZz3v37h08eHDhtr29vQ8//HCSJBs2bFi0aNHevXuXLFmS+eMVV1xR5Pxzbdiw4eqrr167du3pp59+//3333TTTXm/Tn/7yf2b6u3t3bZt27Jly84+++xrr712zpw5pV8BAGosb/4Wzp1qz99SpmE1JnIpM7cUo0ePnjdv3uzZs/t8L5HOqZ17zgCkYf7OnDmzyD1U9eZv4R13fzOi2nfExedp8fUL70ALp3zaJnLxdzsA1Gb+rlu3LnDveSDzt9z70MrO33KnZ+62pX/em3uUtM1fAOqiz//+O3fu3GXLltXr8+dy70MrNZFj87Q/ra2tmadXvvjii4ceemjuj4xggCZRLMB69913Z82alf3j0qVLV65cuXfv3kcffXTFihV5K1911VXjxo2bPXv2lClTrr766uzre/bsyXtWc/Yer7X131+A2NbWNn/+/Hfeeae1tfWkk07KDr/jjz8+c+P30EMPffOb3yzxiIMGDVq+fPmyZcsy39rQ386zXnvttY6Ojr/97W+HH354Ydn92muvbdy4MUmSjRs3XnPNNUmSTJo0aciQITfddFNmWt9www3Lly9/4403Ci9gb29v9nf/5z//2dbWVsr553nhhReGDRt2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AAAAAAAAAABBAiwAAAAAAAAAAIAgARYAAAAAAAAAAECQAAsAAAAAAAAAACBIgAUAAAAAAAAAABAkwAIAAAAAAAAAAAgSYAEAAAAAAAAAAAQJsAAAAAAAAAAAAIIEWAAAAAAAAAAAAEECLAAAAAAAAAAAgCABFgAAAAAAAAAAQJAACwAAAAAAAAAAIEiABQAAAAAAAAAAECTAAgAAAAAAAAAACBJgAQAAAAAAAAAABAmwAAAAAAAAAAAAggRYAAAAAAAAAAAAQQIsAAAAAAAAAACAIAEWAAAAAAAAAABAkAALAAAAAAAAAAAgSIAFAAAAAAAAAAAQJMACAAAAAAAAAAAIEmABAAAAAAAAAAAECbAAAAAAAAAAAACCBFgAAAAAAAAAAABBAiwAAAAAAAAAAIAgARYAAAAAAAAAAECQAAsAAAAAAAAAACBIgAUAAAAAAAAAABAkwAIAAAAAAAAAAAgSYAEAAAAAAAAAAAQJsAAAAAAAAAAAAIIEWAAAAAAAAAAAAEECLAAAAAAAAAAAgCABFgAAAAAAAAAAQJAACwAAAAAAAAAAIEiABQAAAAAAAAAAIMACAAAAAAAAAACoLU/AAgAAAAAAAAAACBJgAQAAAAAAAAAABAmwAAAAAAAAAAAAggRYAAAAAAAAAAAAQQIsAAAAAAAAAACAIAEWAAAAAAAAAABAkAALAAAAAAAAAAAgSIAFAAAAAAAAAAAQJMACAAAAAAAAAAAIEmABAAAAAAAAAAAECbAAAAAAAAAAAACCBFgAAAAAAAAAAABBAiwAAAAAAAAAAIAgARYAAAAAAAAAAECQAAsAAAAAAAAAACBIgAUAAAAAAAAAABAkwAIAAAAAAAAAAAgSYAEAAAAAAAAAAAQJsAAAAAAAAAAAAIIEWAAAAAAAAAAAAEECLAAAAAAAAAAAgCABFgAAAAAAAAAAQJAACwAAAAAAAAAAIEiABQAAAAAAAAAAECTAAgAAAAAAAAAACBJgAQAAAAAAAAAABAmwAAAAAAAAAAAAggRYAAAAAAAAAAAAQQIsAAAAAAAAAACAIAEWAAAAAAAAAABAkAALAAAAAAAAAAAgSIAFAAAAAAAAAAAQJMACAAAAAAAAAAAIEmABAAAAAAAAAAAECbAAAAAAAAAAAACCBFgAAAAAAAAAAABBAiwAAAAAAAAAAIAgARYAAAAAAAAAAECQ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AAAECbAAAAAAAAAAAACCBFgAAAAAAAAAAAACLAAAAAAAAAAAgNryBCwAAAAAAAAAAIAgARYAAAAAAAAAAECQAAsAAAAAAAAAACBIgAUAAAAAAAAAABAkwAIAAAAAAAAAAAgSYAEAAAAAAAAAAAQJsAAAAAAAAAAAAIIEWAAAAAAAAAAAAEECLAAAAAAAAAAAgCABFgAAAAAAAAAAQJAACwAAAAAAAAAAIEiABQAAAAAAAAAAECTAAgAAAAAAAAAACBJgAQAAAAAAAAAABAmwAAAAAAAAAAAAggRYAAAAAAAAAAAAQQIsAAAAAAAAAACAIAEWAAAAAAAAAABAkAALAAAAAAAAAAAgSIAFAAAAAAAAAAAQJMACAAAAAAAAAAAIEmABAAAAAAAAAAAECbAAAAAAAAAAAACCBFgAAAAAAAAAAABBAiwAAAAAAAAAAIAgARYAAAAAAAAAAECQAAsAAAAAAAAAACBIgAUAAAAAAAAAABAkwAIAAAAAAAAAAAgSYAEAAAAAAAAAAAQJsAAAAAAAAAAAAIIEWAAAAAAAAAAAAEECLAAAAAAAAAAAgCABFgAAAAAAAAAAQJAACwAAAAAAAAAAIEiABQAAAAAAAAAAECTAAgAAAAAAAAAACBJgAQAAAAAAAAAABAmwAAAAAAAAAAAAggRYAAAAAAAAAAAAQQIsAAAAAAAAAACAIAEWAAAAAAAAAABAkAALAAAAAAAAAAAgSIAFAAAAAAAAAAAQJMACAAAAAAAAAAAIEmABAAAAAAAAAAAECbAAAAAAAAAAAACCBFgAAAAAAAAAAABBAiwAAAAAAAAAAIAgARYAAAAAAAAAAECQAAsAAAAAAAAAACBIgAUAAAAAAAAAABAkwAIAAAAAAAAAAAgSYAEAAAAAAAAAAAQJsAAAAAAAAAAAAIIEWAAAAAAAAAAAAEECLAAAAAAAAAAAgCABFgAAAAAAAAAAQJAACwAAAAAAAAAAIEiABQAAAAAAAAAAECTAAgAAAAAAAAAACBJgAQAAAAAAAAAABAmwAAAAAAAAAAAAggRYAAAAAAAAAAAAQQIsAAAAAAAAAACAIAEWAAAAAAAAAABAkAALAAAAAAAAAAAgSIAFAAAAAAAAAAAQJMACAAAAAAAAAAAIEmABAAAAAAAAAAAECbAAAAAAAAAAAACCBFgAAAAAAAAAAABBAiwAAAAAAAAAAIAgARYAAAAAAAAAAECQAAsAAAAAAAAAACBIgAUAAAAAAAAAABAkwAIAAAAAAAAAAAgSYAEAAAAAAAAAAAQJsAAAAAAAAAAAAIIEWAAAAAAAAAAAAEECLAAAAAAAAAAAgCABFgAAAAAAAAAAQJAACwAAAAAAAAAAIEiABQAAAAAAAAAAECTAAgAAAAAAAAAACBJgAQAAAAAAAAAABAmwAAAAAAAAAAAAggRYAAAAAAAAAAAAQQIsAAAAAAAAAACAIAEWAAAAAAAAAABAkAALAAAAAAAAAAAgSIAFAAAAAAAAAAAQJMACAAAAAAAAAAAIEmABAAAAAAAAAAAECbAAAAAAAAAAAACCBFgAAAAAAAAAAABBAiwAAAAAAAAAAIAgARYAAAAAAAAAAECQAAsAAAAAAAAAACBIgAUAAAAAAAAAABAkwAIAAAAAAAAAAAgSYAEAAAAAAAAAAAQJsAAAAAAAAAAAAIIEWAAAAAAAAAAAAEECLAAAAAAAAAAAgCABFgAAAAAAAAAAQJAACwAAAAAAAAAAIEiABQAAAAAAAAAAECTAAgAAAAAAAAAACBJgAQAAAAAAAAAAJDH/Hw3Np06I4xQAAAAAAElFTkSuQmCC"></div>
+<figcaption><code>runs/debug_targets/three_boxes.png</code> (scroll sideways): three hand-made boxes, one panel per level. Dots are positive cells. The small red box gets 35 cells, all on P3; the crossing blue and green boxes get cells on P4 (20) and P5 (6). The cell they share goes to the smaller box.</figcaption>
+</figure>
+<p><b>Nearest-cell fallback.</b> With only that rule, 266 of the 11,661 training boxes (2.3%) got <i>no</i> positive cell, mostly thin cracks that fall between the cell centres of their level. Their cells were then treated as background, so the model was actively taught "no damage here". Now every box left without a positive gets the P3 cell nearest its centre (P3 is the densest grid), unless another box already owns that cell. If that cell's centre sits just outside a very thin box, any distance ≤ 0 is set to 1 pixel. This rescued 251 boxes; 15 (0.1%) still have none, because their nearest cell was taken.</p>
+<p class="src">Source: <code>src/loss/targets.py</code>; counts from the train-split check in <code>NOTES.md</code>; tests in <code>tests/test_targets.py</code>.</p>
+<div class="quiz" data-section="targets"></div>
+</div>
+</details>
+
+<!-- 5 -->
+<details class="sec" id="loss">
+<summary><span class="t">5. The loss</span><span class="mins">1 min</span></summary>
+<div class="body">
+<p>The loss has three parts, added with equal weight:</p>
+<ul>
+  <li><b>Classification: focal loss</b> on every cell, background included. A 640×640 image has 8,525 cells and only a few dozen are positive, so plain BCE (Binary Cross-Entropy) would be dominated by easy background cells. Focal loss multiplies each cell's loss by (1 − p<sub>correct</sub>)<sup>γ</sup>, with γ = 2 and α = 0.25, so confident, easy cells count very little.</li>
+  <li><b>Box: GIoU loss</b> (Generalized Intersection over Union), positive cells only. IoU is overlap area ÷ union area. GIoU adds a penalty for empty space in the smallest box enclosing both, so even non-overlapping boxes get a useful gradient. Loss = 1 − GIoU.</li>
+  <li><b>Centerness: BCE</b>, positive cells only, against the target √[(min(l,r)/max(l,r)) · (min(t,b)/max(t,b))].</li>
+</ul>
+<p>Box and centerness use positive cells only because a background cell has no box to aim at. <b>Each term is summed and divided by the number of positive cells in the batch</b>, so the loss is "per positive" and keeps the same scale whether a batch has 50 boxes or 500. Without that, batches with many boxes would effectively get a bigger learning rate. The count is clamped to at least 1, so a batch with no boxes doesn't divide by zero.</p>
+<p class="src">Source: <code>src/loss/losses.py</code>; α and γ from <code>configs/*.yaml</code>; tests in <code>tests/test_losses.py</code>.</p>
+<div class="quiz" data-section="loss"></div>
+</div>
+</details>
+
+<!-- 6 -->
+<details class="sec" id="fixes">
+<summary><span class="t">6. The three fixes</span><span class="mins">1.5 min</span></summary>
+<div class="body">
+<h3>Fix 1, thin cracks: the strip block (Run 2)</h3>
+<p>On every FPN level we add <span class="formula">x + GN(conv<sub>1×11</sub>(x)) + GN(conv<sub>11×1</sub>(x))</span>, where GN is GroupNorm. A 1×11 kernel is a long horizontal window and 11×1 a vertical one, matching the shape of a crack. The GroupNorm scales start at zero, so the block starts as "add nothing" and doesn't disturb the pretrained pipeline at step 0.</p>
+<div class="callout"><b>The dead-gradient bug.</b> The first version applied ReLU to the branch: x + ReLU(…). At step 0 the branch outputs exactly 0 (zero scales), and ReLU's gradient at 0 is 0. So every weight inside the block got zero gradient, forever, and the block stayed a do-nothing. Fix: no activation on the branch. Since a ReLU already follows in the head, nothing is lost. <code>tests/test_strip_block.py</code> checks that the gradients are non-zero.</div>
+<h3>Fix 2, look-alikes: empty-road mixing (Run 3)</h3>
+<p><code>empty_fraction: 0.25</code>: every batch of 16 has 12 damage images and <b>4 empty-road images</b>. Every cell of an empty image is background, so the model sees shadows, manholes and markings labelled as "nothing here".</p>
+<h3>Fix 3, rare classes: repeat-factor sampling (Run 4)</h3>
+<p>From LVIS (Large Vocabulary Instance Segmentation, Gupta et al. 2019). Let f<sub>c</sub> be the fraction of damage images containing class c and t = 0.5 a threshold:</p>
+<p><span class="formula">r<sub>c</sub> = max(1, √(t / f<sub>c</sub>))</span> &nbsp; and an image's factor r<sub>img</sub> is the largest r<sub>c</sub> among its classes.</p>
+<table>
+<tr><th>Class</th><th>f<sub>c</sub></th><th>r<sub>c</sub></th></tr>
+<tr><td>D00</td><td>0.570</td><td>1.00</td></tr>
+<tr><td>D10</td><td>0.309</td><td>1.27</td></tr>
+<tr><td>D20</td><td>0.381</td><td>1.15</td></tr>
+<tr><td>D40</td><td>0.169</td><td>1.72</td></tr>
+</table>
+<p>Each epoch an image is used ⌊r<sub>img</sub>⌋ times, plus once more with probability equal to the fractional part. D00 is above the threshold, so it isn't repeated. The sampler's own summary reported 5,972 damage images per epoch instead of 4,832; the exact number changes slightly from epoch to epoch because of the random rounding. Run 5 combines all three fixes.</p>
+<p class="src">Source: <code>src/model/neck.py</code> (strip block), <code>src/data/samplers.py</code> (mixing, formula, <code>describe()</code> output for <code>configs/rare.yaml</code>), <code>configs/*.yaml</code>.</p>
+<div class="quiz" data-section="fixes"></div>
+</div>
+</details>
+
+<!-- 7 -->
+<details class="sec" id="train">
+<summary><span class="t">7. Training and evaluation</span><span class="mins">2 min</span></summary>
+<div class="body">
+<h3>Training</h3>
+<p>Every run trains for <b>9,000 steps</b> (one step = one batch of 16 and one weight update), with seed 42. We use steps, not epochs, because an epoch's length depends on the run: 302 batches for Runs 1 and 2, 373 for Run 4, 402 for Run 3 and 497 for Run 5. Equal epochs would give some runs far more updates than others. Optimiser: SGD (Stochastic Gradient Descent) with learning rate 0.01, momentum 0.9 and weight decay 0.0001; 500 warm-up steps, then a cosine decay to 0; AMP (Automatic Mixed Precision); gradient clipping at 10. Each run took 57 to 68 minutes on an RTX 4060 laptop GPU. Checkpoints are saved at steps 3000, 6000 and 9000 (<code>last.pt</code>).</p>
+<h3>Choosing the checkpoint and the threshold, on val only</h3>
+<p>For each checkpoint we predict on val, try every score threshold from 0.05 to 0.95 in steps of 0.01, and keep the one with the best val F1. For each run, the checkpoint with the best val F1 is chosen, with that threshold frozen. Only then is the test split used, once. The test set never influences a choice, so it stays a fair stand-in for new photos.</p>
+<h3>The metrics, in plain words</h3>
+<ul>
+  <li><b>IoU</b> (Intersection over Union): overlap of predicted and real box ÷ their combined area. 1 = perfect, 0 = no overlap.</li>
+  <li><b>F1@0.5</b>: keep predictions above the frozen threshold. A prediction is a hit if it has the right class and IoU &gt; 0.5 with a real box not already matched. Precision = hits ÷ predictions; recall = hits ÷ real boxes; F1 = 2PR/(P+R). This is the CRDDC (Crowdsensing-based Road Damage Detection Challenge) 2022 rule, and it is what a deployed system would score.</li>
+  <li><b>AP50</b> (Average Precision at IoU 0.5): rank all predictions by score and average the precision over every recall level. It measures ranking quality across <i>all</i> thresholds, so it needs no threshold.</li>
+  <li><b>Per-class AP50</b>: the same for one class at a time; AP50 is their mean.</li>
+  <li><b>mAP</b> (mean Average Precision, COCO style): AP averaged over IoU thresholds 0.50, 0.55 … 0.95, so it also rewards tight boxes.</li>
+  <li><b>False alarms per image</b>: boxes above the threshold on test images with no damage at all (398 of them), divided by 398.</li>
+</ul>
+<p class="src">Source: <code>configs/*.yaml</code> (steps and optimiser), <code>runs/*.log</code> (batches per epoch), <code>runs/*/log.csv</code> (run time), <code>evaluate.py</code>, <code>select_checkpoints.py</code>, <code>src/eval/metrics.py</code>.</p>
+<div class="quiz" data-section="train"></div>
+</div>
+</details>
+
+<!-- 8 -->
+<details class="sec" id="results">
+<summary><span class="t">8. Results</span><span class="mins">2 min</span></summary>
+<div class="body">
+<p>Test split: 1,001 images with 1,412 boxes. Each row is the checkpoint chosen by val F1.</p>
+<div class="tablewrap"><table>
+<tr><th>Run</th><th>Ckpt</th><th>Thr.</th><th>Val F1</th><th>mAP</th><th>AP50</th><th>F1@0.5</th><th>P</th><th>R</th><th>D00</th><th>D10</th><th>D20</th><th>D40</th><th>FA/img</th></tr>
+<tr><td>1 Baseline</td><td>last</td><td>0.52</td><td>0.469</td><td>0.141</td><td>0.362</td><td>0.446</td><td>0.513</td><td>0.394</td><td>0.373</td><td>0.274</td><td>0.520</td><td>0.279</td><td>0.302</td></tr>
+<tr><td>2 + Strip</td><td>last</td><td>0.52</td><td>0.491</td><td>0.141</td><td>0.369</td><td>0.452</td><td>0.514</td><td>0.404</td><td>0.373</td><td>0.282</td><td>0.529</td><td>0.291</td><td>0.329</td></tr>
+<tr><td>3 + Empty roads</td><td>6000</td><td>0.49</td><td>0.486</td><td>0.148</td><td>0.381</td><td>0.446</td><td>0.515</td><td>0.392</td><td>0.401</td><td>0.280</td><td>0.538</td><td>0.304</td><td>0.131</td></tr>
+<tr><td>4 + Rare sampling</td><td>last</td><td>0.50</td><td>0.471</td><td>0.139</td><td>0.354</td><td>0.428</td><td>0.473</td><td>0.392</td><td>0.345</td><td>0.236</td><td>0.526</td><td>0.308</td><td>0.337</td></tr>
+<tr><td>5 All three</td><td>last</td><td>0.51</td><td>0.488</td><td>0.145</td><td>0.374</td><td>0.453</td><td>0.558</td><td>0.382</td><td>0.375</td><td>0.273</td><td>0.528</td><td>0.318</td><td>0.123</td></tr>
+</table></div>
+<p style="font-size:13px;color:var(--ink2)">Thr. = frozen score threshold; P/R = precision/recall; D00–D40 = per-class AP50; FA/img = false alarms per image.</p>
+<h3>How big is seed noise?</h3>
+<p>We trained the baseline twice more with seeds 43 and 44, changing nothing else. All three chose <code>last</code>. A difference between runs means something only if it is clearly bigger than this spread.</p>
+<div class="tablewrap"><table>
+<tr><th>Metric</th><th>Seed 42</th><th>Seed 43</th><th>Seed 44</th><th>Range (min–max)</th><th>Std</th></tr>
+<tr><td>F1@0.5</td><td>0.446</td><td>0.447</td><td>0.436</td><td>0.436–0.447</td><td>0.006</td></tr>
+<tr><td>AP50</td><td>0.362</td><td>0.361</td><td>0.346</td><td>0.346–0.362</td><td>0.009</td></tr>
+<tr><td>D00 AP50</td><td>0.373</td><td>0.360</td><td>0.346</td><td>0.346–0.373</td><td>0.014</td></tr>
+<tr><td>D10 AP50</td><td>0.274</td><td>0.270</td><td>0.268</td><td>0.268–0.274</td><td>0.003</td></tr>
+<tr><td>D20 AP50</td><td>0.520</td><td>0.511</td><td>0.504</td><td>0.504–0.520</td><td>0.008</td></tr>
+<tr><td>D40 AP50</td><td>0.279</td><td>0.305</td><td>0.266</td><td>0.266–0.305</td><td>0.020</td></tr>
+<tr><td>False alarms / image</td><td>0.302</td><td>0.254</td><td>0.266</td><td>0.254–0.302</td><td>0.025</td></tr>
+</table></div>
+<p style="font-size:13px;color:var(--ink2)">Std is the sample standard deviation over 3 seeds, so it is rough; the range is the more honest yardstick.</p>
+
+<figure>
+<div class="legend"><span style="--c:var(--s1)">Trained without empty roads</span><span style="--c:var(--s2)">Trained with 25% empty roads</span><span style="--c:var(--band)">Baseline seed range (0.254–0.302)</span></div>
+<svg class="chart" id="faChart" viewBox="0 0 640 300" role="img" aria-labelledby="faTitle faDesc">
+<title id="faTitle">False alarms per test image, by run</title>
+<desc id="faDesc">Run 1 0.302, Run 2 0.329, Run 3 0.131, Run 4 0.337, Run 5 0.123. The baseline seed range is 0.254 to 0.302. Runs 3 and 5, which train with empty roads, are far below it.</desc>
+</svg>
+<figcaption>False alarms per image on the 398 empty test images. The grey band is the spread of the baseline across seeds 42, 43 and 44. Hover a bar for details.</figcaption>
+</figure>
+
+<h3>What we can claim</h3>
+<ul class="findings">
+  <li><span class="tag real">Real</span><b>Empty-road mixing cuts false alarms.</b> Run 3: 0.131 and Run 5: 0.123, against a baseline range of 0.254–0.302. Both sit 0.12–0.13 below the lowest seed, more than 2.5× the whole seed range (0.048). Both runs with empty roads show it, and the three without don't.</li>
+  <li><span class="tag sugg">Suggestive</span><b>Run 3's AP50 (0.381) and D00 AP50 (0.401).</b> They beat the best seed (0.362 and 0.373) by about one seed range (0.016 and 0.027). That's worth mentioning, but not solid with 3 seeds.</li>
+  <li><span class="tag noise">Noise</span><b>The strip block.</b> Run 2 is within or just above the seed range on every metric (F1 0.452 vs 0.436–0.447; AP50 0.369 vs 0.346–0.362). We can't claim it helps thin cracks.</li>
+  <li><span class="tag neg">Real, negative</span><b>Rare sampling hurts transverse cracks.</b> Run 4's D10 AP50 is 0.236, against a seed range of 0.268–0.274: 0.032 below the lowest seed, when the range is only 0.006.</li>
+  <li><span class="tag noise">Noise</span><b>Run 4's D40 gain.</b> 0.308 vs a seed range of 0.266–0.305. D40 is our noisiest metric.</li>
+  <li><span class="tag noise">Noise</span><b>All F1 differences.</b> Runs 2, 3 and 5 score 0.446–0.453, inside or barely above 0.436–0.447. Run 4 (0.428) is below it, but its D10 drop already explains that.</li>
+</ul>
+<p class="src">Source: <code>runs/summary.md</code> / <code>runs/summary.json</code> (main table), <code>runs/seed_spread.md</code> (seed spread), <code>runs/run1_baseline/test_metrics_last.json</code> (test image and box counts).</p>
+<div class="quiz" data-section="results"></div>
+</div>
+</details>
+
+<!-- 9 -->
+<details class="sec" id="classcount">
+<summary><span class="t">9. Why did rare sampling hurt D10? The class count</span><span class="mins">1 min</span></summary>
+<div class="body">
+<p>The obvious guess: repeating pothole images crowded out transverse cracks, so the model saw fewer D10 boxes. We tested that, without training, by running the real training loader for one epoch (seed 42, epoch 0) for the baseline and rare configs and counting the boxes it produced:</p>
+<table>
+<tr><th>Class</th><th>Baseline</th><th>Rare sampling</th><th>Share change</th></tr>
+<tr><td>D00</td><td>5,477 (47.0%)</td><td>6,312 (42.2%)</td><td>−4.8 pts</td></tr>
+<tr><td>D10</td><td>2,372 (20.3%)</td><td>3,093 (20.7%)</td><td>+0.4 pts</td></tr>
+<tr><td>D20</td><td>2,303 (19.7%)</td><td>2,942 (19.7%)</td><td>0</td></tr>
+<tr><td>D40</td><td>1,509 (12.9%)</td><td>2,608 (17.4%)</td><td>+4.5 pts</td></tr>
+<tr><td>Total</td><td>11,661</td><td>14,955</td><td></td></tr>
+</table>
+<p>Compare <b>shares</b>, not raw counts: the rare epoch is longer (373 vs 302 batches), but every run gets 9,000 steps either way, so what changes is the mix inside each batch. D10's share didn't fall; it rose slightly. So <b>"fewer transverse cracks" is ruled out</b>. The share mostly moved from D00 to D40.</p>
+<p><b>The cause is still open.</b> Two candidates: (a) with fewer longitudinal cracks, the model may confuse D10 with D00 more often; (b) training repeatedly on the same images may overfit those particular D10 examples. A confusion count (how many test D10 boxes are predicted as D00, Run 4 vs baseline) would separate them. It is not measured yet.</p>
+<p class="src">Source: one-off scratch script <code>count_epoch_boxes.py</code> (not in the repo), run on <code>configs/baseline.yaml</code> and <code>configs/rare.yaml</code>; batches per epoch from <code>runs/*.log</code>.</p>
+<div class="quiz" data-section="classcount"></div>
+</div>
+</details>
+
+<!-- 10 -->
+<details class="sec" id="behavior">
+<summary><span class="t">10. Training behaviour: val loss went up, F1 kept improving</span><span class="mins">1 min</span></summary>
+<div class="body">
+<p>We logged the validation loss every 1,000 steps. For the runs without empty roads it is lowest between steps 3000 and 5000, then climbs to the end. Yet val F1 keeps rising: the baseline's val F1 is 0.428 at step 3000, 0.434 at 6000 and 0.469 at 9000.</p>
+<div class="legend"><span style="--c:var(--s1)">Run 1 baseline</span><span style="--c:var(--s2)">Run 3 + empty roads</span></div>
+<svg class="chart" id="vlChart" viewBox="0 0 640 280" role="img" aria-labelledby="vlTitle vlDesc">
+<title id="vlTitle">Validation loss by training step, Run 1 vs Run 3</title>
+<desc id="vlDesc">Run 1 falls to 1.423 at step 3000 then rises to 1.558 at step 9000. Run 3 falls to 1.382 at step 6000 and ends at 1.438.</desc>
+</svg>
+<p><b>Why both can be true: overconfidence.</b> Almost all of the rise is in the classification (focal) term: the baseline's val classification loss goes from 0.370 at step 3000 to 0.490 at step 9000, while the box term stays flat (0.433 → 0.436). As training continues, the model's scores become more extreme. A loss heavily punishes the few confident mistakes. F1 only asks whether a score is above the threshold, and the ranking of good vs bad boxes keeps improving. So the loss and the metric measure different things.</p>
+<p><b>Empty roads damp the rise.</b> From its lowest point to step 9000, the baseline's val loss rises by 0.135 (1.423 → 1.558), Run 3's by 0.056 (1.382 → 1.438) and Run 5's by 0.079 (1.391 → 1.470). Seeing many empty roads gives the model lots of look-alikes it must score low, which fits the false-alarm result. This is one observation per run, so treat it as supporting evidence, not proof.</p>
+<p class="src">Source: <code>runs/*/log.csv</code> (val_loss, val_cls, val_box every 1,000 steps), <code>runs/summary.md</code> (val F1 per checkpoint).</p>
+<div class="quiz" data-section="behavior"></div>
+</div>
+</details>
+
+<!-- 11 -->
+<details class="sec" id="problems">
+<summary><span class="t">11. Problems we hit and how we fixed them</span><span class="mins">1 min</span></summary>
+<div class="body">
+<ul>
+  <li><b>Unequal steps per run.</b> The configs first said <code>epochs: 30</code>. Since epoch length ranges from 302 to 497 batches, that would have meant 9,060 steps for the baseline but 14,910 for Run 5. We replaced it with <code>train.total_steps: 9000</code> in every config; a test checks they all match.</li>
+  <li><b>Pinned-memory crash.</b> Run 5 crashed at 21:30 with "Exception in pinned allocator free()", a Windows problem in PyTorch's pinned (page-locked) memory for CPU→GPU copies. Its last logged step was 3950; last checkpoint 3000. We set <code>pin_memory=False</code> in every data loader and reran Run 5 from scratch with the same seed. Pinning only affects copy speed, not the data, so results stay comparable. The crashed run is kept in <code>runs/run5_all_crashed/</code>.</li>
+  <li><b>cuDNN crash.</b> cuDNN is NVIDIA's CUDA Deep Neural Network library. <i>Not recorded:</i> none of our logs, <code>NOTES.md</code> or commits describe this crash, so its details and fix are not documented here.</li>
+  <li><b>Out of memory during checkpoint selection.</b> Evaluating all 15 checkpoints in one Python process ran the 8 GB GPU out of memory on the 12th (Run 4, <code>last.pt</code>). Now each evaluation runs in its own process, which frees all GPU memory when it exits. The 11 finished results were kept, since each depends only on its checkpoint.</li>
+</ul>
+<p class="src">Source: <code>NOTES.md</code> (configs, samplers.py, select_checkpoints.py), <code>runs/run5_all_crashed/all_crashed.log</code>, <code>runs/select_checkpoints.log</code>, batches per epoch from <code>runs/*.log</code>.</p>
+<div class="quiz" data-section="problems"></div>
+</div>
+</details>
+
+<!-- 12 -->
+<details class="sec" id="repo">
+<summary><span class="t">12. Map of the repo</span><span class="mins">0.5 min</span></summary>
+<div class="body">
+<table>
+<tr><th>File</th><th style="text-align:left">What it does</th></tr>
+<tr><td><code>scripts/prepare_manifest.py</code></td><td style="text-align:left">Builds the 10k slice and the train/val/test split</td></tr>
+<tr><td><code>data/manifest.csv</code></td><td style="text-align:left">The fixed list of images, boxes and splits every run uses</td></tr>
+<tr><td><code>src/data/dataset.py</code></td><td style="text-align:left">Loads an image, resizes to 640, augments, returns boxes</td></tr>
+<tr><td><code>src/data/samplers.py</code></td><td style="text-align:left">Training loader: plain shuffle, empty-road mixing, repeat-factor sampling</td></tr>
+<tr><td><code>src/model/backbone.py</code></td><td style="text-align:left">ResNet-34, the only pretrained part</td></tr>
+<tr><td><code>src/model/neck.py</code></td><td style="text-align:left">FPN and the strip block</td></tr>
+<tr><td><code>src/model/head.py</code></td><td style="text-align:left">Class, ltrb and centerness outputs per cell</td></tr>
+<tr><td><code>src/model/detector.py</code></td><td style="text-align:left">Glues the model together; decoding and NMS at test time</td></tr>
+<tr><td><code>src/loss/targets.py</code></td><td style="text-align:left">Decides which cell learns which box (with the fallback)</td></tr>
+<tr><td><code>src/loss/losses.py</code></td><td style="text-align:left">Focal + GIoU + centerness loss</td></tr>
+<tr><td><code>train.py</code></td><td style="text-align:left">9,000-step training loop, logs, checkpoints</td></tr>
+<tr><td><code>src/eval/metrics.py</code></td><td style="text-align:left">F1@0.5, COCO mAP/AP50, false alarms per image</td></tr>
+<tr><td><code>evaluate.py</code></td><td style="text-align:left">Picks the threshold on val, scores test, writes <code>test_metrics_*.json</code></td></tr>
+<tr><td><code>select_checkpoints.py</code></td><td style="text-align:left">Evaluates 3 checkpoints per run, picks by val F1, fills the README table</td></tr>
+<tr><td><code>seed_spread.py</code></td><td style="text-align:left">Baseline spread over seeds 42, 43, 44</td></tr>
+<tr><td><code>configs/</code></td><td style="text-align:left">One YAML per run; <code>configs/seeds/</code> for the extra baseline seeds</td></tr>
+<tr><td><code>runs/</code></td><td style="text-align:left">Logs, metrics and figures for every run (no checkpoints in git)</td></tr>
+<tr><td><code>tests/</code></td><td style="text-align:left">A small test for every piece</td></tr>
+<tr><td><code>NOTES.md</code></td><td style="text-align:left">Plain-language notes per file: what, why, how it was tested</td></tr>
+</table>
+<p class="src">Source: the repository tree and <code>NOTES.md</code>.</p>
+<div class="quiz" data-section="repo"></div>
+</div>
+</details>
+
+<!-- 13 -->
+<details class="sec" id="final" open>
+<summary><span class="t">13. Final quiz: 15 questions</span><span class="mins">questions</span></summary>
+<div class="body">
+<p>Fifteen questions from all sections, one at a time: the five likely professor questions plus ten others, in random order. At the end you get your score and the sections to re-read. Nothing is saved; reloading starts over.</p>
+<div id="finalQuiz"><button class="btn" id="startFinal">Start the final quiz</button></div>
+</div>
+</details>
+</main>
+</div>
+
+<script type="application/json" id="quiz-data">
+[
+ {
+  "section": "problem",
+  "type": "why",
+  "prof": true,
+  "q": "The professor asks: why didn't you just fine-tune YOLO, which would probably score higher?",
+  "options": [
+   "YOLO cannot detect thin objects like cracks.",
+   "The project's point is to design the detector ourselves; with only the ImageNet backbone pretrained, any change in the results comes from our design and our three fixes, not from a ready-made detector.",
+   "YOLO is too slow to train on a laptop GPU.",
+   "torchvision and YOLO detectors only support the 80 COCO classes, not our 4."
+  ],
+  "answer": 1,
+  "why": [
+   "Published road-damage work does use YOLO-style detectors on cracks, so it can detect them. The reason is the rule and what it lets us measure.",
+   "The course rule bans pretrained detectors. That also helps the science: a strong pretrained detector would hide whether the strip block, empty roads or rare sampling made any difference.",
+   "Speed was not the reason; our own model already took about an hour per run. The rule is about building and understanding the detector.",
+   "Detection libraries let you set any number of classes. Class count was never the obstacle."
+  ]
+ },
+ {
+  "section": "problem",
+  "type": "why",
+  "prof": false,
+  "q": "Why is a thin crack hard for a network built from 3×3 convolutions?",
+  "options": [
+   "Cracks are the rarest class, so the network sees few of them.",
+   "Cracks have the same colour as potholes.",
+   "A crack is long but only 1–2 pixels wide, so a small square window covers mostly road and only a sliver of crack; the evidence is spread along a line.",
+   "Resizing to 640 pixels removes every crack from the image."
+  ],
+  "answer": 2,
+  "why": [
+   "Rarity is the third challenge, and it applies to potholes (D40), not cracks: D00 is the most common class.",
+   "Colour is not the issue; shape is. Potholes are blob-shaped, cracks are line-shaped.",
+   "That is why the strip block uses 1×11 and 11×1 kernels: long, thin windows that match the crack's shape.",
+   "Resizing makes thin cracks thinner but doesn't erase them; the labels and most cracks survive. If cracks vanished entirely, no model could find them."
+  ]
+ },
+ {
+  "section": "problem",
+  "type": "whatif",
+  "prof": false,
+  "q": "Suppose the training images contained damage only, never a shadow, manhole or lane marking without damage nearby. What would you expect?",
+  "options": [
+   "Fewer false alarms, because the model only learns real damage.",
+   "More false alarms on look-alikes, because the model was never shown them labelled as \"nothing here\".",
+   "No change: background cells around the damage already teach the model what isn't damage.",
+   "Pothole AP drops to zero."
+  ],
+  "answer": 1,
+  "why": [
+   "Seeing only damage doesn't teach the model what to reject. Look-alikes it never saw as negatives tend to get high scores.",
+   "This is the look-alike challenge, and our data agrees: training with 25% empty roads cut false alarms per image from 0.254–0.302 (baseline seeds) to 0.131 and 0.123.",
+   "Background cells in damage photos help, but look-alikes like manholes are rarely in those photos. Runs 3 and 5 show that adding empty roads still made a large difference.",
+   "Nothing about missing look-alikes removes pothole examples; pothole AP would not collapse."
+  ]
+ },
+ {
+  "section": "problem",
+  "type": "read",
+  "prof": false,
+  "q": "Pothole (D40) boxes are 1,509 of the 11,661 training boxes. Which challenge does this number illustrate, and which fix targets it?",
+  "options": [
+   "Thin cracks; the strip block.",
+   "Look-alikes; empty-road mixing.",
+   "Rare classes; repeat-factor sampling.",
+   "Image resolution; resizing to 640 pixels."
+  ],
+  "answer": 2,
+  "why": [
+   "The strip block targets crack shape, not how often a class appears.",
+   "Empty-road mixing targets false alarms on look-alikes, not class frequency.",
+   "D40 is the least common class (12.9% of boxes), so repeat-factor sampling repeats images containing it (r_c = 1.72).",
+   "Resolution is not one of the three challenges, and resizing doesn't change class counts."
+  ]
+ },
+ {
+  "section": "data",
+  "type": "why",
+  "prof": false,
+  "q": "Why is the train/val/test split stratified by country?",
+  "options": [
+   "Each class only appears in one country.",
+   "Countries differ in cameras, roads and labelling habits; stratifying gives every split the same country mix, so val and test measure the same thing as training.",
+   "To make the test set harder than val.",
+   "pycocotools requires each split to contain every country."
+  ],
+  "answer": 1,
+  "why": [
+   "All four classes appear across countries; this is not why.",
+   "If, say, all Norway photos landed in test, the test score would mostly measure how well the model handles an unseen camera, not road damage in general.",
+   "The goal is the opposite: val and test should be equally representative, so a threshold chosen on val carries over to test.",
+   "pycocotools knows nothing about countries; it only matches boxes."
+  ]
+ },
+ {
+  "section": "data",
+  "type": "whatif",
+  "prof": false,
+  "q": "What would happen on Linux if the dataset joined the manifest's paths, like Japan\\train\\images\\x.jpg, without the slash fix?",
+  "options": [
+   "It works, because Python converts backslashes automatically.",
+   "It loads the wrong image.",
+   "File not found: on Linux a backslash is an ordinary character, so the whole thing is read as one strange file name.",
+   "It fails on Windows but works on Linux."
+  ],
+  "answer": 2,
+  "why": [
+   "Python does not rewrite backslashes on Linux; os.path.join just glues strings with '/'.",
+   "No image matches that name at all, so nothing loads, not even a wrong image.",
+   "That's the bug: the folders Japan/train/images exist, but a file literally named 'Japan\\train\\images\\x.jpg' does not. Replacing '\\' with '/' fixes it on every system.",
+   "It's the reverse: Windows accepts backslashes; Linux and Colab are where it breaks."
+  ]
+ },
+ {
+  "section": "data",
+  "type": "read",
+  "prof": false,
+  "q": "Runs 1, 2 and 4 train only on damage images. How many training images do they use?",
+  "options": [
+   "7,998",
+   "4,832",
+   "3,166",
+   "5,972"
+  ],
+  "answer": 1,
+  "why": [
+   "7,998 is the whole train split, including the 3,166 empty images that only Runs 3 and 5 use.",
+   "The train split has 4,832 images with at least one box; the other 3,166 are empty.",
+   "3,166 is the number of empty train images, the ones these runs leave out.",
+   "5,972 is how many damage images one repeat-factor epoch drew in Run 4, counting repeats, not distinct images."
+  ]
+ },
+ {
+  "section": "data",
+  "type": "why",
+  "prof": false,
+  "q": "Runs 1, 2 and 4 never train on empty images. Why do their val and test sets still include empty images?",
+  "options": [
+   "So every run is scored on the same 1,001 images, and so we can measure false alarms on roads with no damage, which a real deployment would see.",
+   "Empty images raise AP for every run.",
+   "The threshold search needs empty images to run.",
+   "Because pycocotools crashes without them."
+  ],
+  "answer": 0,
+  "why": [
+   "A fair comparison needs identical test images, and false alarms per image is defined on the empty ones (398 in test).",
+   "Empty images can only add false positives; they never raise AP.",
+   "The threshold search works on any images with predictions; it doesn't need empty ones.",
+   "pycocotools handles images with or without boxes; it doesn't need empty images."
+  ]
+ },
+ {
+  "section": "model",
+  "type": "read",
+  "prof": false,
+  "q": "For a 640×640 input, P5 has stride 32. How many cells does P5 have, and how much of the image does each cover?",
+  "options": [
+   "400 cells (20×20), each covering a 32×32-pixel patch.",
+   "1,024 cells (32×32), each covering a 20×20 patch.",
+   "6,400 cells (80×80), each covering an 8×8 patch.",
+   "640 cells, one per pixel column."
+  ],
+  "answer": 0,
+  "why": [
+   "640 / 32 = 20 cells per side, so 20 × 20 = 400 cells, each covering stride × stride = 32×32 pixels.",
+   "This swaps the numbers: the stride is the patch size, and 640/32 = 20 is the number of cells per side.",
+   "That's P3 (stride 8).",
+   "Cells form a 2-D grid; they are not one per column."
+  ]
+ },
+ {
+  "section": "model",
+  "type": "why",
+  "prof": false,
+  "q": "Why does the FPN upsample the coarse map and add it to the finer one?",
+  "options": [
+   "To save memory.",
+   "So every level ends up at the same resolution.",
+   "Fine maps are precise about where things are but weak at telling what they are; coarse maps are the opposite. Adding them gives P3 both.",
+   "To undo the ImageNet normalisation."
+  ],
+  "answer": 2,
+  "why": [
+   "Adding maps doesn't save memory; the levels are kept anyway.",
+   "The levels keep their own resolutions (80, 40, 20, 10, 5 cells per side); only the information is shared.",
+   "This is why small cracks on P3 can still be recognised: P3 receives the deeper, more semantic features from C4 and C5.",
+   "Normalisation happens once at the backbone input and has nothing to do with the top-down path."
+  ]
+ },
+ {
+  "section": "model",
+  "type": "whatif",
+  "prof": false,
+  "q": "What would go wrong if the head output raw ltrb distances instead of exp(scale·raw)·stride?",
+  "options": [
+   "Nothing; the network would learn positive values anyway.",
+   "Distances could come out negative (an impossible box), and one output would have to cover 5-pixel boxes on P3 and 500-pixel boxes on P7 with the same weights.",
+   "Training would be faster.",
+   "The class scores would get mixed up between levels."
+  ],
+  "answer": 1,
+  "why": [
+   "Early in training, raw outputs are near zero and can be negative; an inside-out box breaks GIoU.",
+   "exp() keeps distances positive, and multiplying by the stride lets the shared head predict \"about one cell\" on every level, with a learnable scale per level.",
+   "It would be slower or unstable, not faster, because of the scale problem.",
+   "Class scores come from a separate branch; the distance encoding doesn't touch them."
+  ]
+ },
+ {
+  "section": "model",
+  "type": "why",
+  "prof": false,
+  "q": "At test time a cell's score is √(class probability × centerness). Why include centerness?",
+  "options": [
+   "To turn logits into probabilities.",
+   "To balance the four classes against each other.",
+   "Cells near a box edge predict worse boxes; centerness lowers their score so NMS keeps the box from a central cell.",
+   "To drop empty images before NMS."
+  ],
+  "answer": 2,
+  "why": [
+   "The sigmoid does that; centerness is a separate output.",
+   "Centerness has no class; it is the same for all four class scores of a cell.",
+   "Many cells inside one crack predict boxes. The central ones are more accurate, and multiplying by centerness makes them win NMS.",
+   "Images aren't dropped; every image is predicted, and empty ones should simply produce low scores."
+  ]
+ },
+ {
+  "section": "targets",
+  "type": "read",
+  "prof": false,
+  "q": "A cell sits inside a box, and its largest distance to the box edges is 100 pixels. Which level is this cell positive on?",
+  "options": [
+   "P3",
+   "P4",
+   "P5",
+   "Every level"
+  ],
+  "answer": 1,
+  "why": [
+   "P3 takes largest distances of 0 to 64 px; 100 is too big.",
+   "P4's range is 64 to 128 px, and 100 falls in it.",
+   "P5 starts at 128 px.",
+   "Each box is matched to the level(s) whose range fits; ranges don't overlap, so it's not every level."
+  ]
+ },
+ {
+  "section": "targets",
+  "type": "why",
+  "prof": false,
+  "q": "When one cell qualifies for two boxes, why does it go to the smaller box?",
+  "options": [
+   "Small boxes are always the more important class.",
+   "GIoU is undefined for large boxes.",
+   "The large box covers many other cells, while the small box may have only a few; giving the shared cell to the small box keeps it from being starved.",
+   "It's an arbitrary convention with no effect."
+  ],
+  "answer": 2,
+  "why": [
+   "Class plays no part in the tie-break; only area does.",
+   "GIoU works for boxes of any size.",
+   "In the three-box test, the wide and tall boxes cross; the shared cell goes to the smaller one, which has fewer cells to spare.",
+   "It changes which box a cell learns, so it matters most for small damage like potholes and short cracks."
+  ]
+ },
+ {
+  "section": "targets",
+  "type": "whatif",
+  "prof": false,
+  "q": "Without the nearest-cell fallback, what happens to a 300×6-pixel crack box that no cell centre falls inside?",
+  "options": [
+   "It is assigned to P7 automatically.",
+   "Training crashes with a division by zero.",
+   "Its cells are labelled background, so the model is actively taught that this crack is \"nothing\", and it never trains the box loss.",
+   "The model still learns it through the neighbouring cells."
+  ],
+  "answer": 2,
+  "why": [
+   "Nothing reassigns it; without the fallback it simply gets zero positive cells.",
+   "The loss divides by max(number of positives, 1), so it never divides by zero.",
+   "That is why the fallback matters: before it, 266 of 11,661 train boxes (2.3%) were taught as background, mostly thin cracks.",
+   "Neighbouring cells aren't inside the box either, so they are background too; nothing learns this box."
+  ]
+ },
+ {
+  "section": "targets",
+  "type": "read",
+  "prof": false,
+  "q": "After the fallback, 15 of the 11,661 training boxes still get no positive cell. Why not zero?",
+  "options": [
+   "A bug in the fallback.",
+   "Their nearest P3 cell already belongs to another box, and we chose not to take it away.",
+   "They are larger than 512 pixels.",
+   "They are in empty images."
+  ],
+  "answer": 1,
+  "why": [
+   "The tests check that the fallback assigns every box it can; these 15 are left out on purpose.",
+   "Taking the cell would leave the other box without it, so we accept 0.1% unassigned boxes rather than break one box to fix another.",
+   "Large boxes have plenty of cells; the problem was thin, small boxes.",
+   "Empty images have no boxes to assign."
+  ]
+ },
+ {
+  "section": "loss",
+  "type": "why",
+  "prof": false,
+  "q": "Why use focal loss instead of plain BCE for the class scores?",
+  "options": [
+   "Focal loss is faster to compute.",
+   "BCE cannot handle four classes.",
+   "Of the 8,525 cells per image, almost all are easy background; with plain BCE their many small losses swamp the few positives. Focal loss shrinks the loss of easy cells.",
+   "Focal loss doesn't need any positive cells."
+  ],
+  "answer": 2,
+  "why": [
+   "Focal loss is slightly slower, not faster.",
+   "We use one sigmoid BCE per class, which handles four classes fine; the problem is imbalance.",
+   "The factor (1 − p_correct)^γ with γ = 2 makes a cell that is already 99% right contribute almost nothing.",
+   "It is normalised by the number of positives and needs them to learn what damage looks like."
+  ]
+ },
+ {
+  "section": "loss",
+  "type": "whatif",
+  "prof": false,
+  "q": "What if each loss term were divided by the number of images instead of the number of positive cells?",
+  "options": [
+   "No change.",
+   "The loss would scale with how many boxes a batch happens to have, so busy batches would effectively get a larger learning rate.",
+   "The loss would become NaN on empty images.",
+   "Focal loss would stop working."
+  ],
+  "answer": 1,
+  "why": [
+   "A batch with 500 positives would produce a much larger loss than one with 50, even if each prediction were equally good.",
+   "Dividing by positives makes it a per-positive average, so every step has a similar scale regardless of how many boxes the batch contains.",
+   "Dividing by the image count (16) is never zero, so no NaN appears.",
+   "Focal loss would still down-weight easy cells; only the overall scale would change."
+  ]
+ },
+ {
+  "section": "loss",
+  "type": "why",
+  "prof": false,
+  "q": "Why are the GIoU and centerness terms computed on positive cells only?",
+  "options": [
+   "To save time.",
+   "A background cell has no box assigned, so there is nothing for its box or centerness to match.",
+   "Background cells are too easy.",
+   "Background cells' centerness target is 1."
+  ],
+  "answer": 1,
+  "why": [
+   "Speed is a side effect, not the reason.",
+   "Box and centerness targets only exist for a cell assigned to a box; background is handled by the classification term.",
+   "Easiness is what focal loss handles in the class term; it is not why these terms skip background.",
+   "Background cells have no centerness target at all."
+  ]
+ },
+ {
+  "section": "loss",
+  "type": "whatif",
+  "prof": false,
+  "q": "A batch contains no boxes at all. What does clamping the positive count to at least 1 do?",
+  "options": [
+   "It skips the batch.",
+   "The loss becomes NaN.",
+   "It avoids dividing by zero: box and centerness are 0, and the class term is the plain focal sum over background cells, so the model still learns \"nothing here\".",
+   "It reuses the previous batch's count."
+  ],
+  "answer": 2,
+  "why": [
+   "The batch is used; it still teaches the class branch.",
+   "That's exactly what the clamp prevents; without it, 0 / 0 would give NaN.",
+   "tests/test_losses.py checks this: for an all-empty batch the class term equals the plain focal sum, divided by 1.",
+   "No state is carried between batches."
+  ]
+ },
+ {
+  "section": "fixes",
+  "type": "whatif",
+  "prof": false,
+  "q": "What happens to gradients if the strip block keeps its ReLU on the branch while the GroupNorm scales start at zero?",
+  "options": [
+   "They explode.",
+   "The block learns slowly but fine.",
+   "They are exactly zero: the branch outputs 0, ReLU's gradient at 0 is 0, so no weight in the block ever updates and it stays a do-nothing.",
+   "Only the vertical convolution learns."
+  ],
+  "answer": 2,
+  "why": [
+   "Nothing grows; every gradient through the branch is multiplied by 0.",
+   "Not slowly: never. A gradient of exactly 0 means no update, at any step.",
+   "This was the real bug; removing the ReLU lets gradients reach the zero-initialised scales, which then grow away from zero.",
+   "Both convolutions sit behind the same ReLU, so both are blocked."
+  ]
+ },
+ {
+  "section": "fixes",
+  "type": "why",
+  "prof": false,
+  "q": "Why start the strip block's GroupNorm scales at zero?",
+  "options": [
+   "To save memory.",
+   "GroupNorm requires it.",
+   "So the block starts as \"add nothing\" (identity) and doesn't disturb the pretrained features at step 0; it then learns how much to add.",
+   "To make the cracks look thicker."
+  ],
+  "answer": 2,
+  "why": [
+   "The parameters exist either way; zero init saves nothing.",
+   "GroupNorm's scale normally starts at 1; zero is our choice.",
+   "This is a standard trick for adding residual blocks to a pretrained network safely.",
+   "Initialisation doesn't change the images."
+  ]
+ },
+ {
+  "section": "fixes",
+  "type": "read",
+  "prof": false,
+  "q": "With t = 0.5 and f_c(D40) = 0.169, what is r_c for potholes?",
+  "options": [
+   "1.00",
+   "1.72",
+   "2.96",
+   "0.58"
+  ],
+  "answer": 1,
+  "why": [
+   "1.00 is D00's value, because D00 is above the threshold.",
+   "√(0.5 / 0.169) = √2.96 ≈ 1.72, which is above 1, so max(1, ·) keeps it.",
+   "2.96 is t / f_c before the square root.",
+   "0.58 is √(0.169 / 0.5), the ratio upside down; and max(1, ·) would never return less than 1."
+  ]
+ },
+ {
+  "section": "fixes",
+  "type": "why",
+  "prof": false,
+  "q": "Why does D00 get r_c = 1.00, i.e. no repetition?",
+  "options": [
+   "D00 is excluded on purpose because it's easy.",
+   "Its image fraction 0.570 is above t = 0.5, so √(t/f) is below 1 and max(1, ·) clamps it to 1. Common classes aren't repeated.",
+   "A bug in the sampler.",
+   "D00 has the fewest images."
+  ],
+  "answer": 1,
+  "why": [
+   "No class is excluded by name; the formula decides.",
+   "Only classes rarer than the threshold get repeated; that's the point of a threshold.",
+   "The values match the formula exactly.",
+   "D00 has the most: 5,477 train boxes, in 57% of damage images."
+  ]
+ },
+ {
+  "section": "train",
+  "type": "why",
+  "prof": false,
+  "q": "Why is the score threshold chosen on val and not on test?",
+  "options": [
+   "Val is larger than test.",
+   "Tuning on test uses the test labels to make a choice, so the test score becomes optimistic and no longer represents unseen photos.",
+   "Test has no empty images.",
+   "pycocotools only works on val."
+  ],
+  "answer": 1,
+  "why": [
+   "Both have 1,001 images.",
+   "Any choice made by looking at test results leaks information from test into the model. Choosing on val, then freezing, keeps test honest.",
+   "Test has 398 empty images.",
+   "pycocotools runs on any split."
+  ]
+ },
+ {
+  "section": "train",
+  "type": "why",
+  "prof": true,
+  "q": "The professor asks: what's the difference between F1 and mAP, and why report both?",
+  "options": [
+   "They measure the same thing on different scales.",
+   "F1 is scored at one frozen threshold, with class match and IoU > 0.5, as a deployed system would run. AP/mAP rank all predictions and average over every threshold (mAP also over IoU 0.5–0.95), so they measure ranking and box tightness without a threshold.",
+   "mAP only counts true positives; F1 only counts false positives.",
+   "F1 averages over IoU 0.5 to 0.95; mAP uses IoU 0.5."
+  ],
+  "answer": 1,
+  "why": [
+   "They can disagree: Run 3 has the best AP50 (0.381) but the same F1 as the baseline (0.446).",
+   "F1 answers \"how good are the boxes we'd actually show?\"; mAP answers \"how well are good boxes ranked above bad ones, and how tight are they?\". The challenge ranks by F1, while mAP is the research standard.",
+   "Both use true and false positives: F1 through precision and recall, AP through the precision–recall curve.",
+   "It's the other way round: mAP averages IoU 0.50–0.95; our F1 uses IoU > 0.5."
+  ]
+ },
+ {
+  "section": "train",
+  "type": "why",
+  "prof": false,
+  "q": "Why does every run train for the same 9,000 steps rather than the same number of epochs?",
+  "options": [
+   "Steps are faster than epochs.",
+   "Epochs can't be defined with custom samplers.",
+   "Epoch length differs by run (302 to 497 batches), so equal epochs would give runs very different numbers of updates; equal steps make the data mix the only difference.",
+   "The learning-rate schedule only works with steps."
+  ],
+  "answer": 2,
+  "why": [
+   "A step is the same amount of work either way; speed isn't the point.",
+   "Our samplers do have epochs; they just differ in length.",
+   "30 epochs would be 9,060 steps for the baseline but 14,910 for Run 5. Then Run 5 might look better just from training longer.",
+   "A cosine schedule can be written over epochs too; fairness is the reason."
+  ]
+ },
+ {
+  "section": "train",
+  "type": "read",
+  "prof": false,
+  "q": "Run 3's chosen checkpoint is step 6000 (val F1 0.4863 vs 0.4826 at step 9000). Is that fair to the other runs?",
+  "options": [
+   "No: every run must report its last checkpoint.",
+   "No: Run 3 got to see the test set.",
+   "Yes: every run trained 9,000 steps and every run's checkpoint was chosen by the same val-only rule; for Run 3 the rule just picked an earlier one.",
+   "Yes, because its test F1 is higher at step 6000."
+  ],
+  "answer": 2,
+  "why": [
+   "The rule is \"best val F1 among 3000, 6000 and last\", applied identically to all runs, so last isn't required.",
+   "Test was used only after the choice, once.",
+   "Same budget, same rule, decided on val; that's what makes the comparison fair.",
+   "Choosing by test F1 would be the unfair version: it would use test labels to decide."
+  ]
+ },
+ {
+  "section": "results",
+  "type": "read",
+  "prof": false,
+  "q": "Run 2's F1 is 0.452 and the baseline seed range is 0.436–0.447. What can we claim?",
+  "options": [
+   "The strip block improves F1 by 0.007, so it works.",
+   "Nothing solid: 0.452 is only 0.005 above the best of 3 seeds, smaller than the seed range itself (0.011).",
+   "The strip block hurts F1.",
+   "The seed range doesn't apply because Run 2 is a different model."
+  ],
+  "answer": 1,
+  "why": [
+   "0.007 over the baseline is less than the 0.011 by which seeds alone can differ.",
+   "A difference counts as real only if it's clearly bigger than the seed spread; this one isn't. We label the strip block as noise.",
+   "It scored slightly higher, not lower; the honest reading is \"no detectable effect\".",
+   "Seed noise comes from random initialisation and data order, which affect Run 2 just as much; that's why it's the right yardstick."
+  ]
+ },
+ {
+  "section": "results",
+  "type": "read",
+  "prof": true,
+  "q": "The professor asks: how do you know the false-alarm drop is real and not luck?",
+  "options": [
+   "Because 0.13 is smaller than 0.30.",
+   "Runs 3 and 5 (0.131, 0.123) sit 0.12–0.13 below the lowest baseline seed, more than 2.5× the full seed range (0.048). Both runs that add empty roads show it, the runs without don't, and there is a clear mechanism.",
+   "Because we ran a t-test with p < 0.05.",
+   "Because the test set is bigger than val."
+  ],
+  "answer": 1,
+  "why": [
+   "Any two numbers differ; the question is whether the gap is bigger than run-to-run noise.",
+   "The gap is large relative to measured noise, it replicates in two independent runs, and it has a cause we can explain.",
+   "We did no significance test; with 3 seeds we compare against the measured range instead.",
+   "Both splits have 1,001 images, and size alone wouldn't make an effect real."
+  ]
+ },
+ {
+  "section": "results",
+  "type": "why",
+  "prof": true,
+  "q": "The professor asks: why is your F1 (0.453) below published CRDDC results (0.54–0.70)?",
+  "options": [
+   "Our F1 is computed incorrectly.",
+   "Published entries use IoU 0.3, which is easier.",
+   "The setups differ: we use a 10k-image slice, only an ImageNet backbone, 640-pixel inputs, 9,000 steps on a laptop GPU and one model, while top entries use the full data, large pretrained detectors and ensembles, and are scored on a different test set.",
+   "Our model is broken."
+  ],
+  "answer": 2,
+  "why": [
+   "Our F1 code is tested: ground truth fed back as predictions gives exactly 1.0, and it follows the challenge's IoU > 0.5 rule.",
+   "We use the same IoU > 0.5 rule as the challenge, so that isn't the gap.",
+   "The aim was a controlled comparison of three fixes under a fixed budget, not a leaderboard score; these differences fully explain the gap. (The 0.54–0.70 range is not measured by us.)",
+   "It produces sensible boxes and an AP50 of 0.35–0.38; it's a smaller system, not a broken one."
+  ]
+ },
+ {
+  "section": "results",
+  "type": "read",
+  "prof": false,
+  "q": "Run 4's D10 AP50 is 0.236; the baseline seed range is 0.268–0.274. What do we claim?",
+  "options": [
+   "Noise.",
+   "A real drop: 0.032 below the lowest seed, when the seeds differ by only 0.006 on D10.",
+   "An improvement, since rare sampling repeats D10 images (r_c = 1.27).",
+   "Nothing, because D10 isn't a rare class."
+  ],
+  "answer": 1,
+  "why": [
+   "D10 is our most stable metric across seeds (std 0.003); a gap five times its range isn't noise.",
+   "Rare sampling hurt transverse cracks. It's a negative result, and worth reporting.",
+   "Repeating D10 images was supposed to help, but the measured AP fell; the intention doesn't change the result.",
+   "D10 is below the 0.5 threshold (f = 0.309), so it was repeated, and its AP is measured either way."
+  ]
+ },
+ {
+  "section": "classcount",
+  "type": "read",
+  "prof": false,
+  "q": "Under rare sampling, D10's share of training boxes went from 20.3% to 20.7%. What does that rule out?",
+  "options": [
+   "That rare sampling changed anything.",
+   "That the D10 drop was caused by the model seeing fewer transverse cracks.",
+   "That D00 confusion caused the drop.",
+   "That potholes improved."
+  ],
+  "answer": 1,
+  "why": [
+   "The mix did change: D00 fell 4.8 points and D40 rose 4.5.",
+   "If D10's share had fallen, that would explain it. It didn't, so the cause must be something else.",
+   "This count can't rule that out; confusing D10 with D00 is still a live explanation.",
+   "This is about training data, not test AP; and D40's gain was noise anyway."
+  ]
+ },
+ {
+  "section": "classcount",
+  "type": "why",
+  "prof": false,
+  "q": "Why compare class shares (percentages) instead of raw box counts?",
+  "options": [
+   "Raw counts are wrong.",
+   "The rare-sampling epoch is longer (373 vs 302 batches), but both runs train 9,000 steps, so what changes per step is the mix, which shares measure.",
+   "Percentages are more precise.",
+   "The loader only reports percentages."
+  ],
+  "answer": 1,
+  "why": [
+   "The counts are correct; they just answer a different question.",
+   "Every class's raw count goes up in a longer epoch, which would wrongly suggest more of everything.",
+   "Same data, same precision; it's about the right comparison.",
+   "The script counted raw boxes and computed shares afterwards."
+  ]
+ },
+ {
+  "section": "classcount",
+  "type": "whatif",
+  "prof": false,
+  "q": "You want to test the idea that rare sampling hurt D10 by shrinking D00. What measurement would test it most directly?",
+  "options": [
+   "Train Run 4 for longer.",
+   "Count how often test D10 boxes are predicted as D00 in Run 4 vs the baseline.",
+   "Lower the score threshold for Run 4.",
+   "Drop D40 from the dataset."
+  ],
+  "answer": 1,
+  "why": [
+   "Longer training changes many things at once and doesn't test the mechanism.",
+   "If D10→D00 confusions rise in Run 4, the hypothesis gains support; if not, look elsewhere (e.g. overfitting to repeated images). Not measured yet.",
+   "The threshold doesn't affect AP and doesn't reveal which class is confused.",
+   "Removing a class changes the whole problem and doesn't isolate D00 vs D10."
+  ]
+ },
+ {
+  "section": "behavior",
+  "type": "why",
+  "prof": true,
+  "q": "The professor asks: your val loss rose after about step 3000–5000, yet val F1 kept improving. How?",
+  "options": [
+   "It means overfitting, so F1 must actually be getting worse; there's a bug.",
+   "The rise is in the class term: the model grows more confident, so its few confident mistakes cost a lot of loss, while the ranking that F1 depends on keeps improving.",
+   "The val set changed between checkpoints.",
+   "The learning rate was too high at the end."
+  ],
+  "answer": 1,
+  "why": [
+   "F1 is computed on the same val images, and the code is tested; both curves are real.",
+   "The baseline's val class loss went from 0.370 to 0.490 while box loss stayed flat (0.433 → 0.436), and val F1 rose from 0.428 to 0.469. Loss punishes confidence; F1 only cares which side of the threshold a score falls.",
+   "The val split is fixed in the manifest.",
+   "The cosine schedule ends at a learning rate of 0, the smallest of the whole run."
+  ]
+ },
+ {
+  "section": "behavior",
+  "type": "read",
+  "prof": false,
+  "q": "From its lowest point to step 9000, the baseline's val loss rises by 0.135 and Run 3's by 0.056. What is the best reading?",
+  "options": [
+   "Run 3 trained fewer steps.",
+   "Empty roads made the val set easier.",
+   "Seeing many empty roads teaches the model to keep scores low on look-alikes, which damps overconfidence; this fits the false-alarm result, but it's one run each, so it's supporting evidence.",
+   "Pure noise; ignore it."
+  ],
+  "answer": 2,
+  "why": [
+   "Every run trained 9,000 steps.",
+   "Val is the same 1,001 images for every run; only training changed.",
+   "It agrees with the much stronger false-alarm result, and Run 5 (+0.079) agrees too, but it isn't measured against seeds, so don't oversell it.",
+   "Two runs with empty roads both rise less than all three baseline seeds; that's worth a cautious mention."
+  ]
+ },
+ {
+  "section": "behavior",
+  "type": "whatif",
+  "prof": false,
+  "q": "What if we had chosen checkpoints by lowest val loss instead of best val F1?",
+  "options": [
+   "We'd pick the same checkpoints.",
+   "We'd tend to pick earlier checkpoints with lower val F1; for the baseline, step 3000 (val F1 0.428) instead of last (0.469).",
+   "Test F1 would be higher.",
+   "It's impossible to choose by loss."
+  ],
+  "answer": 1,
+  "why": [
+   "Loss bottoms at 3000–5000 for most runs, while F1 is usually best at 9000.",
+   "Val loss rewards cautious scores; our goal is good thresholded detections, so we select by the metric we report.",
+   "Lower val F1 at selection time would very likely mean lower test F1.",
+   "It's possible, since loss is logged; it just optimises the wrong thing."
+  ]
+ },
+ {
+  "section": "problems",
+  "type": "why",
+  "prof": false,
+  "q": "Run 5 crashed at step 3950. Why rerun it from scratch instead of resuming from the step-3000 checkpoint?",
+  "options": [
+   "Checkpoints can't be loaded.",
+   "A fresh run follows exactly the same code path and random sequence as the other runs; resuming would change the data order and random state mid-run, so Run 5 might differ for reasons unrelated to its config.",
+   "Resuming is slower.",
+   "The step-3000 checkpoint was corrupted."
+  ],
+  "answer": 1,
+  "why": [
+   "Checkpoints load fine; evaluation does it 15 times.",
+   "Comparability is the whole point of the five runs, so the safest choice is to repeat the identical procedure.",
+   "Resuming would have been faster; we paid an hour for comparability.",
+   "Nothing indicates corruption; the file is kept in runs/run5_all_crashed/."
+  ]
+ },
+ {
+  "section": "problems",
+  "type": "whatif",
+  "prof": false,
+  "q": "We turned pinned memory off for the Run 5 rerun, while Runs 1–4 had it on. Does that change Run 5's results?",
+  "options": [
+   "Yes: fewer augmentations are applied.",
+   "Yes: the GPU computes in lower precision.",
+   "No: pinned memory only speeds up copying batches from CPU to GPU; the same images, augmentations and numbers reach the model.",
+   "Yes: the batch size changes."
+  ],
+  "answer": 2,
+  "why": [
+   "Augmentation happens in the dataset before any copy; it's unaffected.",
+   "Precision is set by AMP, not by pinning.",
+   "It's a transfer-speed setting, and our GPU was the bottleneck anyway.",
+   "Batch size comes from the config (16) and doesn't change."
+  ]
+ },
+ {
+  "section": "problems",
+  "type": "why",
+  "prof": false,
+  "q": "Checkpoint selection ran out of GPU memory after 11 evaluations in one process. Why does one process per evaluation fix it, without changing results?",
+  "options": [
+   "It uses a smaller batch.",
+   "It runs on the CPU instead.",
+   "When a process exits, all its GPU memory is released, including what PyTorch had cached; and each evaluation depends only on its own checkpoint, so splitting them changes nothing.",
+   "It skips the test split."
+  ],
+  "answer": 2,
+  "why": [
+   "The batch size is unchanged.",
+   "It still runs on the GPU.",
+   "Memory was building up across evaluations in one process; a fresh process starts clean every time.",
+   "Every evaluation still predicts val and test."
+  ]
+ },
+ {
+  "section": "repo",
+  "type": "read",
+  "prof": false,
+  "q": "You want to see which cells were assigned to which box for a new test case. Which file do you open?",
+  "options": [
+   "src/model/head.py",
+   "src/loss/targets.py",
+   "src/eval/metrics.py",
+   "src/data/samplers.py"
+  ],
+  "answer": 1,
+  "why": [
+   "The head produces predictions; it doesn't decide targets.",
+   "targets.py holds the assignment rule, the fallback and draw_assignment(), which made three_boxes.png.",
+   "metrics.py scores predictions after training.",
+   "samplers.py decides which images go in a batch, not which cells learn which box."
+  ]
+ },
+ {
+  "section": "repo",
+  "type": "read",
+  "prof": false,
+  "q": "Where are Run 3's test metrics for its chosen checkpoint (step 6000)?",
+  "options": [
+   "runs/run3_empty/test_metrics.json",
+   "runs/run3_empty/test_metrics_step6000.json",
+   "runs/summary.md only",
+   "configs/empty.yaml"
+  ],
+  "answer": 1,
+  "why": [
+   "evaluate.py writes untagged files only when no --tag is given; checkpoint selection always tags them.",
+   "select_checkpoints.py tags each evaluation, so nothing is overwritten.",
+   "summary.md has the headline numbers; the full metrics (curves, counts) are in the JSON.",
+   "Configs describe how to train, not results."
+  ]
+ },
+ {
+  "section": "repo",
+  "type": "whatif",
+  "prof": false,
+  "q": "You change the empty-road share from 25% to 50% for a new experiment. Which file should you edit?",
+  "options": [
+   "src/data/samplers.py",
+   "A copy of configs/empty.yaml with sampling.empty_fraction: 0.5 and a new run name.",
+   "train.py",
+   "data/manifest.csv"
+  ],
+  "answer": 1,
+  "why": [
+   "The sampler already reads the fraction from the config; changing code would affect every run.",
+   "Configs are the only thing that should differ between runs; copying keeps Run 3 reproducible.",
+   "The training loop doesn't know about sampling ratios.",
+   "The manifest's slice and split are fixed by project rule."
+  ]
+ }
+]
+</script>
+
+<script>
+(function () {
+  "use strict";
+  var QUIZ = JSON.parse(document.getElementById("quiz-data").textContent);
+  var SECTION_TITLES = {};
+  document.querySelectorAll("details.sec").forEach(function (d) {
+    SECTION_TITLES[d.id] = d.querySelector("summary .t").textContent;
+  });
+  var KIND = { why: "Why", whatif: "What would happen if", read: "Reading the results" };
+  function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+  // ---------- tooltip ----------
+  var tip = document.getElementById("tip");
+  function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block"; moveTip(e); }
+  function moveTip(e) {
+    var x = e.clientX + 14, y = e.clientY + 14;
+    var r = tip.getBoundingClientRect();
+    if (x + r.width > window.innerWidth - 8) x = e.clientX - r.width - 14;
+    if (y + r.height > window.innerHeight - 8) y = e.clientY - r.height - 14;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  function hideTip() { tip.style.display = "none"; }
+  function bindTip(el, html) {
+    el.addEventListener("mouseenter", function (e) { showTip(e, html); });
+    el.addEventListener("mousemove", moveTip);
+    el.addEventListener("mouseleave", hideTip);
+  }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent, text) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (text !== undefined) n.textContent = text;
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+
+  // ---------- architecture boxes ----------
+  (function () {
+    var g = document.getElementById("archboxes");
+    var boxes = [
+      [10, 80, 170, "Input image", "3 × 640 × 640"],
+      [10, 160, 170, "Stem + layer1", "64 × 160 × 160 · stride 4"],
+      [240, 80, 170, "C3 (layer2)", "128 × 80 × 80 · stride 8"],
+      [240, 160, 170, "C4 (layer3)", "256 × 40 × 40 · stride 16"],
+      [240, 240, 170, "C5 (layer4)", "512 × 20 × 20 · stride 32"],
+      [500, 80, 170, "P3", "128 × 80 × 80 · stride 8"],
+      [500, 160, 170, "P4", "128 × 40 × 40 · stride 16"],
+      [500, 240, 170, "P5", "128 × 20 × 20 · stride 32"],
+      [500, 320, 170, "P6", "128 × 10 × 10 · stride 64"],
+      [500, 400, 170, "P7", "128 × 5 × 5 · stride 128"]
+    ];
+    boxes.forEach(function (b) {
+      el("rect", { x: b[0], y: b[1] - 23, width: b[2], height: 46, rx: 7, style: "fill:var(--page);stroke:var(--axis)" }, g);
+      el("text", { x: b[0] + b[2] / 2, y: b[1] - 4, "text-anchor": "middle", "font-size": 13, "font-weight": 600, style: "fill:var(--ink)" }, g, b[3]);
+      el("text", { x: b[0] + b[2] / 2, y: b[1] + 13, "text-anchor": "middle", "font-size": 11.5, style: "fill:var(--ink2)" }, g, b[4]);
+    });
+    [[80, 80], [160, 40], [240, 20], [320, 10], [400, 5]].forEach(function (r) {
+      var y = r[0], s = r[1];
+      el("rect", { x: 730, y: y - 23, width: 220, height: 46, rx: 7, style: "fill:var(--page);stroke:var(--axis)" }, g);
+      el("text", { x: 840, y: y - 4, "text-anchor": "middle", "font-size": 12, style: "fill:var(--ink)" }, g, "class 4 × " + s + " × " + s);
+      el("text", { x: 840, y: y + 13, "text-anchor": "middle", "font-size": 12, style: "fill:var(--ink)" }, g, "ltrb 4 × " + s + " × " + s + " · ctr 1 × " + s + " × " + s);
+    });
+  })();
+
+  // ---------- false-alarm bar chart ----------
+  (function () {
+    var svg = document.getElementById("faChart");
+    var runs = [
+      ["Run 1", "Baseline", 0.3015, false, "0.302"], ["Run 2", "+ Strip", 0.3291, false, "0.329"],
+      ["Run 3", "+ Empty roads", 0.1307, true, "0.131"], ["Run 4", "+ Rare sampling", 0.3367, false, "0.337"],
+      ["Run 5", "All three", 0.1231, true, "0.123"]
+    ];
+    var L = 56, R = 620, T = 24, B = 240, ymax = 0.4;
+    function y(v) { return B - (v / ymax) * (B - T); }
+    for (var t = 0; t <= 0.4001; t += 0.1) {
+      el("line", { x1: L, x2: R, y1: y(t), y2: y(t), style: "stroke:var(--grid)", "stroke-width": 1 }, svg);
+      el("text", { x: L - 8, y: y(t) + 4, "text-anchor": "end", "font-size": 11, style: "fill:var(--ink2)" }, svg, t.toFixed(1));
+    }
+    var band = el("rect", { x: L, width: R - L, y: y(0.3015), height: y(0.2538) - y(0.3015), style: "fill:var(--band)" }, svg);
+    bindTip(band, "<b>Baseline seed range</b><br>seed 42: 0.302<br>seed 43: 0.254<br>seed 44: 0.266");
+    el("text", { x: R - 4, y: y(0.2538) + 15, "text-anchor": "end", "font-size": 11, style: "fill:var(--ink2)" }, svg, "baseline seeds 42–44");
+    el("text", { x: R - 4, y: y(0.2538) + 29, "text-anchor": "end", "font-size": 11, style: "fill:var(--ink2)" }, svg, "range 0.254–0.302");
+    var slot = (R - L) / runs.length, bw = 56;
+    runs.forEach(function (r, i) {
+      var cx = L + slot * (i + 0.5), top = y(r[2]);
+      var h = B - top, x = cx - bw / 2, rad = 4;
+      var d = "M" + x + "," + B + " L" + x + "," + (top + rad) + " Q" + x + "," + top + " " + (x + rad) + "," + top +
+              " L" + (x + bw - rad) + "," + top + " Q" + (x + bw) + "," + top + " " + (x + bw) + "," + (top + rad) +
+              " L" + (x + bw) + "," + B + " Z";
+      el("path", { d: d, style: "fill:" + (r[3] ? "var(--s2)" : "var(--s1)") }, svg);
+      el("text", { x: cx, y: top - 6, "text-anchor": "middle", "font-size": 12, "font-weight": 600, style: "fill:var(--ink)" }, svg, r[4]);
+      el("text", { x: cx, y: B + 16, "text-anchor": "middle", "font-size": 12, style: "fill:var(--ink)" }, svg, r[0]);
+      el("text", { x: cx, y: B + 31, "text-anchor": "middle", "font-size": 11, style: "fill:var(--ink2)" }, svg, r[1]);
+      var hit = el("rect", { x: cx - slot / 2 + 2, y: T, width: slot - 4, height: B - T, style: "fill:transparent" }, svg);
+      bindTip(hit, "<b>" + r[0] + " " + r[1] + "</b><br>" + r[4] + " false alarms per image<br>" +
+        (r[3] ? "trained with 25% empty roads" : "trained without empty roads"));
+    });
+    el("line", { x1: L, x2: R, y1: B, y2: B, style: "stroke:var(--axis)", "stroke-width": 1 }, svg);
+  })();
+
+  // ---------- val loss line chart ----------
+  (function () {
+    var svg = document.getElementById("vlChart");
+    var steps = [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000];
+    var series = [
+      { name: "Run 1 baseline", short: "Run 1", c: "var(--s1)", v: [1.56838, 1.50763, 1.42302, 1.44785, 1.43311, 1.46237, 1.52636, 1.55059, 1.55836] },
+      { name: "Run 3 + empty roads", short: "Run 3", c: "var(--s2)", v: [1.55889, 1.45893, 1.40364, 1.41647, 1.38377, 1.38185, 1.40815, 1.42916, 1.43801] }
+    ];
+    var L = 56, R = 520, T = 16, B = 236, y0 = 1.35, y1 = 1.60;
+    function x(s) { return L + (s - 1000) / 8000 * (R - L); }
+    function y(v) { return B - (v - y0) / (y1 - y0) * (B - T); }
+    [1.35, 1.40, 1.45, 1.50, 1.55, 1.60].forEach(function (t) {
+      el("line", { x1: L, x2: R, y1: y(t), y2: y(t), style: "stroke:var(--grid)" }, svg);
+      el("text", { x: L - 8, y: y(t) + 4, "text-anchor": "end", "font-size": 11, style: "fill:var(--ink2)" }, svg, t.toFixed(2));
+    });
+    steps.forEach(function (s) {
+      el("text", { x: x(s), y: B + 16, "text-anchor": "middle", "font-size": 11, style: "fill:var(--ink2)" }, svg, s);
+    });
+    el("text", { x: (L + R) / 2, y: B + 34, "text-anchor": "middle", "font-size": 11, style: "fill:var(--ink2)" }, svg, "training step");
+    el("text", { x: 14, y: (T + B) / 2, "text-anchor": "middle", "font-size": 11, style: "fill:var(--ink2)", transform: "rotate(-90 14 " + (T + B) / 2 + ")" }, svg, "val loss");
+    el("line", { x1: L, x2: R, y1: B, y2: B, style: "stroke:var(--axis)" }, svg);
+    var cross = el("line", { x1: 0, x2: 0, y1: T, y2: B, style: "stroke:var(--axis);display:none", "stroke-dasharray": "3 3" }, svg);
+    series.forEach(function (s) {
+      var pts = s.v.map(function (v, i) { return x(steps[i]) + "," + y(v); }).join(" ");
+      el("polyline", { points: pts, fill: "none", style: "stroke:" + s.c, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+      var mi = s.v.indexOf(Math.min.apply(null, s.v));
+      el("circle", { cx: x(steps[mi]), cy: y(s.v[mi]), r: 4.5, style: "fill:" + s.c + ";stroke:var(--surface)", "stroke-width": 2 }, svg);
+      el("text", { x: R + 8, y: y(s.v[8]) + 4, "font-size": 12, style: "fill:var(--ink)" }, svg, s.short + " " + s.v[8].toFixed(3));
+    });
+    steps.forEach(function (st, i) {
+      var w = (R - L) / 8;
+      var hit = el("rect", { x: x(st) - w / 2, y: T, width: w, height: B - T, style: "fill:transparent" }, svg);
+      var html = "<b>Step " + st + "</b><br>" + series.map(function (s) { return s.name + ": " + s.v[i].toFixed(3); }).join("<br>");
+      hit.addEventListener("mouseenter", function (e) { cross.setAttribute("x1", x(st)); cross.setAttribute("x2", x(st)); cross.style.display = ""; showTip(e, html); });
+      hit.addEventListener("mousemove", moveTip);
+      hit.addEventListener("mouseleave", function () { cross.style.display = "none"; hideTip(); });
+    });
+  })();
+
+  // ---------- questions ----------
+  function renderQuestion(q, container, onAnswer) {
+    var box = document.createElement("div"); box.className = "q";
+    var head = document.createElement("div"); head.className = "qt";
+    head.innerHTML = (q.prof ? '<span class="prof">Likely Q&amp;A</span>' : "") +
+      '<span class="kind">' + KIND[q.type] + "</span><br>" + esc(q.q);
+    box.appendChild(head);
+    var opts = document.createElement("div"); opts.className = "opts";
+    var fb = document.createElement("div"); fb.className = "fb"; fb.style.display = "none";
+    var order = shuffle([0, 1, 2, 3]);              // fresh option order each time
+    var right = order.indexOf(q.answer);
+    order.forEach(function (src, k) {
+      var b = document.createElement("button"); b.className = "opt"; b.type = "button";
+      b.textContent = String.fromCharCode(65 + k) + ". " + q.options[src];
+      b.addEventListener("click", function () {
+        opts.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+        var ok = src === q.answer;
+        b.classList.add(ok ? "right" : "wrong");
+        opts.children[right].classList.add("right");
+        fb.innerHTML = ok
+          ? '<b class="ok">Correct.</b> ' + esc(q.why[q.answer])
+          : '<b class="no">Not quite.</b> <b>Why ' + String.fromCharCode(65 + k) + " is wrong:</b> " + esc(q.why[src]) +
+            "<br><b>Why " + String.fromCharCode(65 + right) + " is right:</b> " + esc(q.why[q.answer]);
+        fb.style.display = "block";
+        if (onAnswer) onAnswer(ok);
+      });
+      opts.appendChild(b);
+    });
+    box.appendChild(opts); box.appendChild(fb);
+    container.appendChild(box);
+    return box;
+  }
+
+  document.querySelectorAll(".quiz[data-section]").forEach(function (c) {
+    var sec = c.getAttribute("data-section");
+    var qs = QUIZ.filter(function (q) { return q.section === sec; });
+    var h = document.createElement("h3"); h.textContent = "Check your understanding";
+    c.appendChild(h);
+    qs.forEach(function (q) { renderQuestion(q, c); });
+  });
+
+  // TOC links open their section
+  document.querySelectorAll('nav.toc a[href^="#"]').forEach(function (a) {
+    a.addEventListener("click", function () {
+      var d = document.getElementById(a.getAttribute("href").slice(1));
+      if (d && d.tagName === "DETAILS") d.open = true;
+    });
+  });
+
+  // ---------- final quiz ----------
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function pickFinal() {
+    var prof = QUIZ.filter(function (q) { return q.prof; });
+    var rest = QUIZ.filter(function (q) { return !q.prof; });
+    var bySec = {};
+    rest.forEach(function (q) { (bySec[q.section] = bySec[q.section] || []).push(q); });
+    var picks = [];
+    shuffle(Object.keys(bySec)).forEach(function (s) { picks.push(shuffle(bySec[s].slice())[0]); });
+    picks = picks.slice(0, 15 - prof.length);
+    var left = shuffle(rest.filter(function (q) { return picks.indexOf(q) < 0; }));
+    while (picks.length < 15 - prof.length && left.length) picks.push(left.pop());
+    return shuffle(prof.concat(picks));
+  }
+  function startFinal() {
+    var root = document.getElementById("finalQuiz");
+    var qs = pickFinal(), i = 0, score = 0, missed = [];
+    function step() {
+      root.innerHTML = "";
+      if (i >= qs.length) return finish();
+      var p = document.createElement("div"); p.className = "progress";
+      p.textContent = "Question " + (i + 1) + " of " + qs.length + " · from: " + SECTION_TITLES[qs[i].section] + " · score so far " + score;
+      root.appendChild(p);
+      var q = qs[i];
+      renderQuestion(q, root, function (ok) {
+        if (ok) score++; else missed.push(q);
+        var nb = document.createElement("button"); nb.className = "btn"; nb.type = "button";
+        nb.textContent = i + 1 < qs.length ? "Next question" : "See my score";
+        nb.addEventListener("click", function () { i++; step(); });
+        root.appendChild(nb); nb.focus();
+      });
+    }
+    function finish() {
+      var s = document.createElement("p"); s.className = "score";
+      s.textContent = "You scored " + score + " / " + qs.length;
+      root.appendChild(s);
+      if (missed.length) {
+        var secs = [];
+        Object.keys(SECTION_TITLES).forEach(function (sec) {          // page order
+          if (missed.some(function (q) { return q.section === sec; })) secs.push(sec);
+        });
+        var p = document.createElement("p"); p.textContent = "Sections to re-read:"; root.appendChild(p);
+        var ul = document.createElement("ul");
+        secs.forEach(function (sec) {
+          var li = document.createElement("li"), a = document.createElement("a");
+          a.href = "#" + sec; a.textContent = SECTION_TITLES[sec];
+          var n = missed.filter(function (q) { return q.section === sec; }).length;
+          a.addEventListener("click", function () { document.getElementById(sec).open = true; });
+          li.appendChild(a); li.appendChild(document.createTextNode(" (" + n + " missed)"));
+          ul.appendChild(li);
+        });
+        root.appendChild(ul);
+      } else {
+        var p2 = document.createElement("p"); p2.textContent = "No misses. You're ready for Q&A."; root.appendChild(p2);
+      }
+      var again = document.createElement("button"); again.className = "btn secondary"; again.type = "button";
+      again.textContent = "Try a new set of 15";
+      again.addEventListener("click", startFinal);
+      root.appendChild(again);
+    }
+    step();
+  }
+  document.getElementById("startFinal").addEventListener("click", startFinal);
+})();
+</script>
+</body>
+</html>

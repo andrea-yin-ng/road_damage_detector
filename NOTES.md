@@ -344,6 +344,33 @@ but not solid. The F1 of Runs 2, 3 and 5 (0.446 to 0.453) is within or barely ab
 range, so no F1 gain is claimed. Run 4's F1 (0.428) is below the range. D40 is too noisy to
 read much into Run 4's 0.308 or Run 5's 0.318. Three seeds give only a rough noise estimate.
 
+## docs/explainer.html
+**What:** a single self-contained HTML page for the team before the final presentation. Open it
+by double-clicking; it needs no internet (inline CSS and JS, the target-assignment figure is
+embedded as base64). It follows one photo through the system: problem, data, model (with an SVG
+diagram of tensor shapes at 640x640), target assignment, loss, the three fixes, training and
+evaluation, results (main table, seed spread, a false-alarm bar chart with the seed range),
+the rare-sampling class count, val-loss behaviour (line chart), problems we hit, and a repo map.
+Reading time is about 15 minutes, computed from word counts.
+**Questions:** 44 multiple-choice questions, 3-4 per section, of three kinds (why, what would
+happen if, reading the results). Every option has its own explanation, and the option order is
+shuffled each time. Five are marked "Likely Q&A" (no YOLO, F1 vs mAP, F1 below published work,
+why the false-alarm drop is real, val loss rising while F1 improves). The final quiz shows 15
+questions one at a time: those five plus ten drawn from different sections, then the score and
+the sections to re-read. Nothing is stored; reloading starts over.
+**Numbers:** taken from `runs/summary.json`, `runs/seed_spread.json`, `runs/*/log.csv`,
+`runs/*.log`, `data/manifest.csv`, the configs and the code (shapes and parameter counts printed
+from the model). Exceptions, labelled on the page: the class-count table comes from a one-off
+scratch script; the published F1 range (0.54-0.70) was supplied by the team and is not measured
+by us; the cuDNN crash is marked "not recorded" because no log or note describes it.
+**Tested:** `tests/test_explainer.py`: no external resources; every question has 4 distinct
+options, 4 explanations and a valid answer; each section has 3-4 questions and a source line;
+the five professor topics are present; every number in the results and seed tables matches
+`runs/summary.json` and `runs/seed_spread.json`; the embedded figure is byte-identical to
+`runs/debug_targets/three_boxes.png`. Also checked by hand in headless Edge: light and dark
+mode, both charts, and a scripted run through the 15-question final quiz (score and re-read
+list shown, no JavaScript errors).
+
 ## scripts/compare_figures.py
 **What:** `python scripts/compare_figures.py` makes side-by-side slide figures,
 `runs/figures/compare_<n>.png`: Run 1 (`last.pt`, threshold 0.52) on the left and Run 3
@@ -365,6 +392,41 @@ cracks. The US images are Google Street View photos and carry its watermark.
 **Tested:** `tests/test_compare_figures.py`: both selection rules on hand-made predictions
 (threshold edge cases, a wrong class, an extra box, a box below threshold, ordering) and that
 `draw_pair` writes a two-panel image. The five real figures were checked by eye.
+
+## slides/ (final presentation; not committed yet, pending team review)
+**What:** `python slides/build_deck.py` writes `slides/Group4_Final.pptx`: 16 main slides (title,
+team, problems, published baselines, data and metrics, architecture, zoom levels, target
+assignment, how we differ, the three fixes, fair test, false-alarm headline, real vs noise,
+examples, conclusion, questions) plus a divider and 6 backup slides (full results, seed spread,
+hyperparameters, repeat-factor formula, training behaviour, bugs). Every slide has speaker notes
+that start with a suggested speaker in brackets. Charts are native PowerPoint charts. Diagrams are
+drawn as native shapes: the four `slides/assets/fig*.png` figures named in the brief did not exist
+in the repo or on any branch.
+`python slides/make_class_crops.py` (needs the dataset) writes the four class example crops in
+`slides/assets/class_*.png`: train-split images with exactly one labelled box, picked by eye.
+`build_deck.py` crops `three_boxes.png` and `compare_2-4.png` into `slides/assets/generated/`.
+**Numbers:** read at build time from `runs/summary.json`, `runs/seed_spread.json`,
+`runs/*/log.csv`, `runs/run1_baseline/test_metrics_last.json`, `configs/*.yaml` and
+`data/manifest.csv` (split sizes, empty share, class shares, f_c and r_c). Facts no tracked file
+holds are constants at the top of the script with their source: the repeat-factor class shares
+and the 67 / 11 / 38 / 282 split of the empty test images (team brief, scratch counts), the
+fallback counts (this file), and the published F1 scores (team brief). The script asserts that the
+brief's baseline class shares equal the manifest's and that 67 + 11 + 38 + 282 = 398.
+Two facts come from the team rather than a file (2026-12-01): the ORDDC 2024 winner is a single
+YOLOv10 trained on pseudo-labels from larger models (Co-DETR, RTMDet), shown in its own category
+and not counted in the 0.54-0.70 single-model range; and the cuDNN crash on backup slide A6
+happened during the seed-43 baseline run (CUDNN_STATUS_EXECUTION_FAILED at about step 1,400). It
+was the GPU in a bad state, not a code bug. The laptop was restarted and the run repeated with the
+same seed, and it finished; the crashed run's log was overwritten, and `runs/run1_baseline_s43/log.csv`
+shows the rerun reached step 9,000. "640 px" on slide 15 is `data.img_size: 640` in every config,
+applied in `src/data/dataset.py` (long side resized at line 74, padded to a square at line 86).
+**Why:** so the deck can be rebuilt after any edit or rerun without retyping numbers.
+**Tested:** `tests/test_build_deck.py` builds the deck into a temp folder and checks the slide
+count, a title and bracketed speaker notes on every slide, that the main notes take under 12
+minutes at 150 words per minute, that the A1, A2 and slide 13 tables match `summary.json` and
+`seed_spread.json`, the exact contribution wording, and that every shape is at least 0.3" from the
+slide edges. Also checked by hand: every slide rendered to an image, and text fit measured with
+Arial metrics, which is the worst case because Arial Narrow is narrower.
 
 ## Running the tests
 `.venv/Scripts/python.exe -m pytest tests/` (or `python -m pytest tests/` in an activated venv).
